@@ -149,6 +149,7 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
     <span class="cap">Fix</span>
     <button data-tool="add" data-tip="Add brush (B): paint over a part the cut-out missed to put it back in the shape.">Add</button>
     <button data-tool="erase" data-tip="Erase brush (E): paint over anything that should not be in the shape.">Erase</button>
+    <button data-tool="smooth" data-tip="Smooth brush (S): paint along a bumpy edge, such as hair, to even out only that part. A bigger brush smooths more; paint again for more still. The rest of the shape stays as it is.">Smooth</button>
     <button data-tool="cut" data-tip="Neckline (N): drag the three white dots to choose where the bust is cut off and how it curves.">Neckline</button>
     <label data-tip="Brush size. The [ and ] keys also change it. Zoom in (scroll) for fine work.">Brush <input type="range" id="brush" min="3" max="120" value="24"></label>
     <div class="sep"></div>
@@ -338,7 +339,7 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
     <ol>
       <li><b>Add photos.</b> Side-on, plain bright wall, hair off the face, neck and shoulders in the picture. Each one is cut out automatically and appears in the gallery.</li>
       <li><b>Open a person</b> by clicking their card. Type their <b>name</b> at the top right.</li>
-      <li><b>Fix the shape</b> if needed. The orange line is what will be cut. Use <b>Add</b> and <b>Erase</b> to paint parts in or out, <b>Neckline</b> to move the bottom cut, <b>Turn</b> and <b>Straighten</b> if the photo is crooked.</li>
+      <li><b>Fix the shape</b> if needed. The orange line is what will be cut. Use <b>Add</b> and <b>Erase</b> to paint parts in or out, <b>Smooth</b> to even out a bumpy edge such as hair without changing the rest, <b>Neckline</b> to move the bottom cut, <b>Turn</b> and <b>Straighten</b> if the photo is crooked.</li>
       <li><b>Choose the ornament</b>: its shape and size, and how tall the silhouette is. The picture at the top right shows exactly how it will sit.</li>
       <li><b>Lettering</b> (optional): the name and a second line, straight or curved.</li>
       <li><b>Print…</b> shows a preview of the pages and prints at real size on plain paper: check likeness and fit before cutting. Set the print scale to 100%.</li>
@@ -348,7 +349,7 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
     <h3>Mouse and keys, on the photo</h3>
     <div class="cols">
       <div><kbd>Scroll</kbd> zoom in and out</div><div><kbd>Space</kbd> + drag, or right-drag: move around</div>
-      <div><kbd>B</kbd> Add brush · <kbd>E</kbd> Erase brush</div><div><kbd>[</kbd> <kbd>]</kbd> smaller / bigger brush</div>
+      <div><kbd>B</kbd> Add brush · <kbd>E</kbd> Erase brush · <kbd>S</kbd> Smooth brush</div><div><kbd>[</kbd> <kbd>]</kbd> smaller / bigger brush</div>
       <div><kbd>N</kbd> Neckline tool</div><div><kbd>G</kbd> grid · <kbd>F</kbd> fit the photo</div>
       <div><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo</div><div><kbd>Esc</kbd> back to the gallery</div>
     </div>

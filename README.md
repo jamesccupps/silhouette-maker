@@ -37,7 +37,8 @@ ornament.
 
 - **Automatic cut-out** of each photo, stood upright if it was taken sideways
   or upside down. JPEG, PNG, WebP and iPhone HEIC photos all work.
-- **Touch-up**: Add and Erase brushes with undo and zoom; turn and straighten;
+- **Touch-up**: Add and Erase brushes with undo and zoom; a Smooth brush that
+  evens out bumpy hair without touching the face; turn and straighten;
   a grid to line things up.
 - **Neckline**: three dots shape the bottom of the bust.
 - **Made for cutting**: smoothing, and a "thinnest detail kept" setting in
@@ -129,6 +130,9 @@ Hold the mouse over any button or setting for a short explanation, and use
 3. Tidy up if needed:
    - **Add / Erase** (B / E) paint the shape in or away. Scroll to zoom, hold
      Space to move, **Fit** (F) shows the whole photo again.
+   - **Smooth** (S) evens out a bumpy edge, such as hair: paint along it and
+     only that stretch changes when you let go. A bigger brush smooths more,
+     and painting again smooths more still.
    - **Cut out again** reruns the automatic cut-out with the model chosen next
      to it, if the first try missed.
    - **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y) step through up to 100 changes,

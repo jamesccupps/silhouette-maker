@@ -671,6 +671,12 @@ function render() {
     }
     ctx.globalAlpha = mode === "shape" ? 1 : 0.5; ctx.drawImage(tint, 0, 0); ctx.globalAlpha = 1;
   }
+  if (drag?.kind === "smooth") { // where the Smooth brush has been; it works when the button is let go
+    ctx.beginPath(); ctx.moveTo(drag.pts[0].x, drag.pts[0].y);
+    for (const q of drag.pts) ctx.lineTo(q.x + 0.01, q.y + 0.01);
+    ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = drag.width;
+    ctx.strokeStyle = "rgba(255,179,71,.4)"; ctx.stroke();
+  }
   ctx.restore();
   if (prefs.grid) {
     const step = Math.min(cur.w, cur.h) / 8, lines = (from, pick) => {
@@ -707,7 +713,7 @@ function render() {
       ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2 * px; ctx.strokeStyle = "#f0a23b"; ctx.stroke();
     }
   }
-  if (pointer && (tool === "add" || tool === "erase") && !space) {
+  if (pointer && tool !== "cut" && !space) {
     ctx.beginPath(); ctx.arc(pointer.x, pointer.y, (+$("brush").value / 2) * px, 0, 7);
     ctx.lineWidth = 2.5 * px; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.stroke();
     ctx.lineWidth = 1 * px; ctx.strokeStyle = "#fff"; ctx.stroke();
@@ -729,6 +735,60 @@ function dab(a, b) {
   mctx.lineWidth = +$("brush").value / view.s;
   mctx.beginPath(); mctx.moveTo(a.x, a.y); mctx.lineTo(b.x + 0.01, b.y + 0.01); mctx.stroke();
   tintStale = true;
+}
+/* The Smooth brush. The shape under the stroke is blurred and cut again at half
+   strength, which rounds off bumps and fills dips about the size of the brush;
+   outside the stroke nothing moves, and the stroke's soft rim joins the two
+   without a step. pts are photo pixels, width is the brush in photo pixels. */
+function blurBox(a, w, h, r) { // one box blur pass each way, the edges repeated
+  const t = new Float32Array(a.length), n = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const o = y * w; let s = 0;
+    for (let i = -r; i <= r; i++) s += a[o + Math.min(w - 1, Math.max(0, i))];
+    for (let x = 0; x < w; x++) {
+      t[o + x] = s / n;
+      s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let i = -r; i <= r; i++) s += t[Math.min(h - 1, Math.max(0, i)) * w + x];
+    for (let y = 0; y < h; y++) {
+      a[y * w + x] = s / n;
+      s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x];
+    }
+  }
+}
+function blur(a, w, h, sigma) { // three box passes come close to a true soft blur
+  const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
+  for (let i = 0; i < 3; i++) blurBox(a, w, h, r);
+}
+function smoothStroke(pts, width) { // -> whether the shape changed
+  const sigma = Math.max(1.5, width / 6), rim = Math.max(1, width / 10), pad = Math.ceil(width / 2 + 3 * sigma + 3);
+  const x0 = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.x)) - pad));
+  const y0 = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.y)) - pad));
+  const x1 = Math.min(mask.width, Math.ceil(Math.max(...pts.map((p) => p.x)) + pad));
+  const y1 = Math.min(mask.height, Math.ceil(Math.max(...pts.map((p) => p.y)) + pad));
+  const w = x1 - x0, h = y1 - y0;
+  if (w < 1 || h < 1) return false;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d");
+  x.strokeStyle = "#fff"; x.lineCap = x.lineJoin = "round"; x.lineWidth = width;
+  x.beginPath(); x.moveTo(pts[0].x - x0, pts[0].y - y0);
+  for (const p of pts) x.lineTo(p.x - x0 + 0.01, p.y - y0 + 0.01);
+  x.stroke();
+  const sd = x.getImageData(0, 0, w, h).data, md = mctx.getImageData(x0, y0, w, h), m = md.data;
+  const wt = new Float32Array(w * h), was = new Float32Array(w * h), soft = new Float32Array(w * h);
+  for (let i = 0; i < wt.length; i++) { wt[i] = sd[i * 4 + 3] / 255; was[i] = soft[i] = m[i * 4 + 3] > 127 ? 1 : 0; }
+  blur(wt, w, h, rim); blur(soft, w, h, sigma);
+  let changed = false;
+  for (let i = 0; i < wt.length; i++) {
+    const on = wt[i] * soft[i] + (1 - wt[i]) * was[i] > 0.5;
+    if (on !== (was[i] === 1)) changed = true;
+    m[i * 4] = m[i * 4 + 1] = m[i * 4 + 2] = 255; m[i * 4 + 3] = on ? 255 : 0;
+  }
+  if (changed) { mctx.putImageData(md, x0, y0); tintStale = true; }
+  return changed;
 }
 function maskBlob() { // the painted shape as a small black-and-white PNG
   const c = document.createElement("canvas");
@@ -827,6 +887,7 @@ cv.addEventListener("pointerdown", (e) => {
     else drag = { kind: "pan", cx: e.clientX, cy: e.clientY, x: view.x, y: view.y };
     return;
   }
+  if (tool === "smooth") { drag = { kind: "smooth", pts: [toPhoto(p)], width: +$("brush").value / view.s }; draw(); return; }
   drag = { kind: "paint", last: toPhoto(p), label: tool === "add" ? "Add" : "Erase" };
   dab(drag.last, drag.last); draw();
 });
@@ -839,6 +900,9 @@ cv.addEventListener("pointermove", (e) => {
       const q = toPhoto(pt(ev)); dab(drag.last, q); drag.last = q;
     }
   }
+  else if (drag?.kind === "smooth") {
+    for (const ev of (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e])) drag.pts.push(toPhoto(pt(ev)));
+  }
   else if (drag?.kind === "cut") {
     const c = cur.settings.cut, f = [Math.min(1, Math.max(0, p.x / cur.w)), Math.min(1, Math.max(0, p.y / cur.h))];
     if (drag.i === 1) c[1] = [2 * f[0] - 0.5 * (c[0][0] + c[2][0]), 2 * f[1] - 0.5 * (c[0][1] + c[2][1])];
@@ -848,6 +912,11 @@ cv.addEventListener("pointermove", (e) => {
 });
 function endDrag() {
   if (drag?.kind === "paint") commitMask(drag.label);
+  if (drag?.kind === "smooth") {
+    const changed = smoothStroke(drag.pts, drag.width);
+    drag = null; draw(); // the stroke's highlight goes whether or not anything moved
+    if (changed) commitMask("Smooth");
+  }
   if (drag?.kind === "cut") { pushSettings(0); record("Neckline"); }
   drag = null;
 }
@@ -913,6 +982,7 @@ addEventListener("keydown", (e) => {
   else if (k === "f") fit();
   else if (k === "b") setTool("add");
   else if (k === "e") setTool("erase");
+  else if (k === "s") setTool("smooth");
   else if (k === "n") setTool("cut");
   else if (k === "[" || k === "]") {
     const b = $("brush");
