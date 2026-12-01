@@ -18,6 +18,8 @@ never real photos.
 - Tests: `.venv\Scripts\python.exe -m pytest -q`. They draw their own masks; no cut-out model is downloaded.
   GitHub runs them on Windows and Linux with Python 3.10 and 3.13: 3.10 is the oldest supported, so no newer
   library behaviour may be assumed (0.5.0 broke restore there: zipfile could not read an upload's stream).
+  They also run every Monday (and by hand from Actions), because the packages are not pinned: a failed weekly
+  run with no push means a new release of a package broke something; the run's `pip freeze` step lists the versions.
 - Setup: `setup.bat` (picks the graphics runtime), `setup.bat nvidia`, `setup.bat directml`.
 
 ## How it is built
