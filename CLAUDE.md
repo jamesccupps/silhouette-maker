@@ -7,7 +7,8 @@ releasing it.
 ## The rule that comes first
 
 The photos are of children. Nothing may send a photo, a silhouette or a name anywhere: no analytics, no web fonts,
-no CDN scripts, no update check that carries data. `data/` (the working copies) and `.test-data/` are never
+no CDN scripts, no update check that carries data. That is the app. The project page (`site/`) counts its own
+visits with the Cloudflare Web Analytics beacon (James's call, 2026-12-01); it never touches the app or a photo. `data/` (the working copies) and `.test-data/` are never
 committed. Screenshots, tests and issue examples use the drawn profiles in `samples/` (`tools/make_samples.py`),
 never real photos.
 
