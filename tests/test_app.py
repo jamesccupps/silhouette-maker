@@ -547,3 +547,44 @@ def test_reset_shape_settings_keeps_the_painted_shape_and_the_size(client):
     assert s["height_in"] == 3 and r["name"] == "Kept" and len(s["cut"]) == 3
     assert (server.DATA / it["id"] / "mask.png").read_bytes() == saved   # the brush work is still there
     assert client.post("/api/items/000000000000/reset-shape", base_url=BASE).status_code == 404
+
+
+def _github_says(monkeypatch, answer):
+    """Stand in for GitHub: no test may ask the real one."""
+    asked = []
+
+    def latest():
+        asked.append(1)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(server, "_latest_release", latest)
+    monkeypatch.setattr(server, "_latest", {})
+    return asked
+
+
+def test_version_without_the_check_asks_nobody(client, monkeypatch):
+    asked = _github_says(monkeypatch, "v99.0.0")
+    r = client.get("/api/version", base_url=BASE).get_json()
+    assert r == {"version": server.__version__} and not asked
+
+
+def test_a_newer_version_is_reported_and_github_is_asked_once(client, monkeypatch):
+    asked = _github_says(monkeypatch, "v99.0.0")
+    for _ in range(3):
+        r = client.get("/api/version?check=1", base_url=BASE).get_json()
+        assert r["newer"] == "99.0.0" and r["url"] == server.RELEASES_PAGE
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize("answer", ["v" + server.__version__, "v0.0.1", "", "<b>9.9.9</b>", "v9.9", OSError("offline")])
+def test_no_note_when_nothing_newer_or_no_answer(client, monkeypatch, answer):
+    _github_says(monkeypatch, answer)
+    r = client.get("/api/version?check=1", base_url=BASE)
+    assert r.status_code == 200 and r.get_json() == {"version": server.__version__}
+
+
+def test_versions_compare_by_number_not_by_letters():
+    assert server._ver("v0.10.0") > server._ver("0.9.9")
+    assert server._ver("1.0") is None and server._ver("v1.2.3-beta") is None

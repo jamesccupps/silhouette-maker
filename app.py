@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.request
 import uuid
 import webbrowser
 import zipfile
@@ -46,6 +47,10 @@ _cache: OrderedDict[str, tuple] = OrderedDict()  # id -> (key, outline result)
 _curves: dict[str, tuple] = {}  # id -> (key, the result without its bitmap): small, so kept for every photo
 _outlines: dict[str, tuple] = {}  # id -> (key, what the page needs of the outline)
 _cache_lock = threading.Lock()
+RELEASES_API = "https://api.github.com/repos/jamesccupps/silhouette-maker/releases/latest"
+RELEASES_PAGE = "https://github.com/jamesccupps/silhouette-maker/releases/latest"
+_latest: dict[str, str] = {}  # {"tag": ...} once GitHub has been asked, in this run
+_latest_lock = threading.Lock()
 CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 
@@ -784,6 +789,40 @@ def last_backup():
             except OSError:
                 pass
     return jsonify({"at": at, "photos": len(found), "changed": at is not None and newest > at})
+
+
+def _ver(text):
+    """'v0.7.1' or '0.7.1' -> (0, 7, 1); anything else -> None."""
+    m = re.fullmatch(r"v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})", str(text).strip())
+    return tuple(int(n) for n in m.groups()) if m else None
+
+
+def _latest_release():
+    """The newest release's tag, asked of GitHub. The request carries nothing
+    about this copy or what is in it: no version, no names, no pictures."""
+    req = urllib.request.Request(RELEASES_API, headers={"Accept": "application/vnd.github+json",
+                                                        "User-Agent": "Silhouette-Maker"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return str(json.loads(r.read(500_000)).get("tag_name", ""))
+
+
+@app.get("/api/version")
+def version():
+    """This copy's version. With ?check=1 (the page leaves it out when the
+    switch in Help is off) also whether a newer one is out: GitHub is asked
+    once per run, and no answer (offline, a busy GitHub) just means no note."""
+    out = {"version": __version__}
+    if request.args.get("check") == "1":
+        with _latest_lock:
+            if "tag" not in _latest:
+                try:
+                    _latest["tag"] = _latest_release()
+                except Exception:  # noqa: BLE001  whatever went wrong, the app works without the answer
+                    _latest["tag"] = ""
+        new, mine = _ver(_latest["tag"]), _ver(__version__)
+        if new and mine and new > mine:
+            out.update(newer=".".join(map(str, new)), url=RELEASES_PAGE)
+    return jsonify(out)
 
 
 @app.post("/api/restore")

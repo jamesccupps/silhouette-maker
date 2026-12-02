@@ -11,6 +11,7 @@ const prefs = Object.assign({
   nameOn: false, line2: "", place: "below", font: "serif", tsize: 0.3, font2: "", tsize2: 0.24, // lettering ("" = same font as the name)
   border: "none", space: 0, // what the files have behind the silhouette
   baseMm: 3, raiseMm: 1, thickMm: 2, holeMm: 4, hang: "auto", // 3D printing, in millimetres
+  updates: true, // ask GitHub for the newest version number when the app starts (the switch is in Help)
 }, readPrefs());
 if (prefs.text === "name" || prefs.text === "both") prefs.nameOn = true; // from the version before
 delete prefs.text;
@@ -232,6 +233,21 @@ async function showBackup() { // the line above Back up: when, and whether anyth
   el.textContent = !r.at ? "Not backed up yet" : `Backed up ${ago(r.at)}` + (r.changed ? ", changed since" : "");
   el.classList.toggle("warn", !r.at || r.changed);
 }
+async function showUpdate() { // this copy's version in Help, and the note when a newer one is out
+  let r;
+  try { r = await api("GET", "/api/version" + (prefs.updates ? "?check=1" : "")); } catch { return; }
+  $("verLine").textContent = `This is version ${r.version}.`;
+  const el = $("updateNote");
+  el.hidden = !r.newer;
+  el.textContent = "";
+  if (!r.newer) return;
+  const a = document.createElement("a");
+  a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Download";
+  el.append(`Version ${r.newer} is available. `, a);
+}
+$("updatesOn").checked = prefs.updates;
+$("updatesOn").onchange = (e) => { prefs.updates = e.target.checked; savePrefs(); showUpdate(); };
+showUpdate();
 $("restoreBtn").onclick = () => $("restoreFile").click();
 $("restoreFile").onchange = (e) => {
   const f = e.target.files[0];

@@ -30,6 +30,11 @@ ornament.
   computer or web site.
 - The only download is the cut-out model itself, fetched once on first use
   (about 170 MB for *Fast*, about 1 GB for *Best*). After that it works offline.
+- When it starts, the app asks GitHub one thing: the number of the newest
+  version. If yours is older, a note with a download link appears; nothing is
+  installed by itself. The question carries nothing about you, your photos or
+  the names. **Help** has a switch that turns it off, and then the app asks
+  nothing at all.
 - Working copies of the photos are ordinary files in the `data` folder next to
   the app. **Delete** in the app removes them.
 
