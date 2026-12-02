@@ -27,7 +27,7 @@ from PIL import Image
 import engine
 import model3d
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 ROOT = Path(__file__).resolve().parent
 
 
