@@ -134,7 +134,7 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
     <label class="field" data-tip="How new photos are cut out. Best follows hair and faces more closely but is slower and needs a good graphics card; Fast works on any computer. Ask each time lets you choose for every batch."><span>Cut-out method</span>
       <select id="cutMode"><option value="ask">Ask each time</option><option value="best">Best (slower)</option><option value="fast">Fast</option></select></label>
     <div class="private" id="hwLine" data-tip="What the app found when it looked at this computer, and the method it recommends."></div>
-    <div id="updateNote" data-tip="A newer version of Silhouette Maker is out. Download the zip and unzip it over this folder: your photos and silhouettes are kept. Help has a switch to stop this check." hidden></div>
+    <div id="updateNote" data-tip="A newer version of Silhouette Maker is out. Close the app (its black window), then double-click Update Silhouette Maker.bat in the app's folder. Your photos, silhouettes and the installed libraries are kept, so nothing is set up again. Help has a switch to stop this check." hidden></div>
   </header>
   <div id="list"></div>
   <div id="backupNote" data-tip="When Back up was last pressed. A backup is the only copy of your brush work outside this folder." hidden></div>
@@ -360,7 +360,7 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
     <h3>New versions</h3>
     <div class="about">
       <label class="check"><input type="checkbox" id="updatesOn"> Tell me when a new version is out</label>
-      <div class="private">When the app starts, it asks GitHub for the number of the newest version, and shows a note with a download link if yours is older. Nothing about you, your photos or the names is sent, and nothing is installed by itself. Untick the box and the app asks nothing at all. <span id="verLine"></span></div>
+      <div class="private">When the app starts, it asks GitHub for the number of the newest version, and shows a note if yours is older. Nothing about you, your photos or the names is sent, and nothing is installed by itself. To update, close the app and double-click <b>Update Silhouette Maker.bat</b> in its folder: your photos, silhouettes and the installed libraries stay, so nothing is set up again. Untick the box and the app asks nothing at all. <span id="verLine"></span></div>
     </div>
     <div class="foot"><span class="private">Everything is saved as you work. Photos never leave this computer.</span><button class="primary" id="helpClose">Got it</button></div>
   </div>

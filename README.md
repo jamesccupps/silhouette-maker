@@ -31,8 +31,7 @@ ornament.
 - The only download is the cut-out model itself, fetched once on first use
   (about 170 MB for *Fast*, about 1 GB for *Best*). After that it works offline.
 - When it starts, the app asks GitHub one thing: the number of the newest
-  version. If yours is older, a note with a download link appears; nothing is
-  installed by itself. The question carries nothing about you, your photos or
+  version. If yours is older, a note appears; nothing is installed by itself. The question carries nothing about you, your photos or
   the names. **Help** has a switch that turns it off, and then the app asks
   nothing at all.
 - Working copies of the photos are ordinary files in the `data` folder next to
@@ -80,6 +79,21 @@ to 3.13.
 
 Double-click **Add desktop shortcut.bat** once to get a Silhouette Maker icon on
 your Desktop.
+
+### Updating
+
+Close the app, then double-click **Update Silhouette Maker.bat** in its folder.
+It gets the newest version from GitHub and puts it over the folder. Your photos
+and silhouettes (the `data` folder) and the installed libraries (`.venv`) stay,
+so nothing is set up or downloaded again.
+
+Do not unzip a new download into a fresh folder: that copy starts empty and
+sets everything up from nothing (on an NVIDIA card, 2.2 GB again). If your
+version has no update file yet (0.7.0 and older), unzip the new download over
+the existing folder once and let it replace the files.
+
+On Linux and macOS: `.venv/bin/python tools/update.py`. A git clone is updated
+with `git pull`.
 
 **Best** cut-out quality uses the graphics card. If it can't run on your PC,
 the app says so and uses **Fast**, which runs on any CPU in about a second and

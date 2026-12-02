@@ -242,8 +242,8 @@ async function showUpdate() { // this copy's version in Help, and the note when 
   el.textContent = "";
   if (!r.newer) return;
   const a = document.createElement("a");
-  a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Download";
-  el.append(`Version ${r.newer} is available. `, a);
+  a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "What is new";
+  el.append(`Version ${r.newer} is out. To get it, close the app and double-click "Update Silhouette Maker" in its folder. `, a);
 }
 $("updatesOn").checked = prefs.updates;
 $("updatesOn").onchange = (e) => { prefs.updates = e.target.checked; savePrefs(); showUpdate(); };

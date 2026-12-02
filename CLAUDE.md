@@ -10,7 +10,9 @@ The photos are of children. Nothing may send a photo, a silhouette or a name any
 no CDN scripts, no update check that carries data. The one outside request the app makes by itself is
 `/api/version?check=1` asking GitHub for the newest release's tag (once per run, nothing about this copy in it, off
 with the switch in Help, never installs anything); keep it that way, and tests must never ask the real GitHub
-(`_github_says` in `tests/test_app.py`). That is the app. The project page (`site/`) counts its own
+(`_github_says` in `tests/test_app.py`). `Update Silhouette Maker.bat` (`tools/update.py`) downloads the latest
+release's zip only when the person runs it, and never writes into `data/` or `.venv/`; it writes whatever the zip
+holds over the folder, so a file a release drops stays behind in old copies. That is the app. The project page (`site/`) counts its own
 visits with the Cloudflare Web Analytics beacon (James's call, 2026-12-01); it never touches the app or a photo. `data/` (the working copies) and `.test-data/` are never
 committed. Screenshots, tests and issue examples use the drawn profiles in `samples/` (`tools/make_samples.py`),
 never real photos.
