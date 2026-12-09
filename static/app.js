@@ -8,7 +8,7 @@ const prefs = Object.assign({
   height: 2.25, grid: false, mat: "11.5x11.5",
   quality: "best", askQuality: true, // the cut-out method; until you choose one, what suits this computer
   ornShape: "circle", ornD: 3, ornH: 4, holeD: 0.125, holeEdge: 0.125, ornColor: "#d9b27c", vinylColor: "#111111", // the ornament
-  nameOn: false, caps: false, line2: "", place: "below", font: "serif", tsize: 0.3, font2: "", tsize2: 0.3, // lettering ("" = same font as the name)
+  nameOn: false, caps: false, bold: false, thick: 0, autoSize: false, line2: "", place: "below", font: "serif", tsize: 0.3, font2: "", tsize2: 0.3, // lettering ("" = same font as the name)
   border: "none", space: 0, // what the files have behind the silhouette
   baseMm: 3, raiseMm: 1, thickMm: 2, holeMm: 4, hang: "auto", // 3D printing, in millimetres
   updates: true, // ask GitHub for the newest version number when the app starts (the switch is in Help)
@@ -209,6 +209,7 @@ $("gDel").onclick = () => {
 $("gProof").onclick = async () => {
   flushSettings();
   await queue;
+  if (prefs.autoSize) await autoSize(targets());
   window.open(`/print${idsQuery()}&${exportQuery()}`, "_blank");
 };
 $("g3d").onclick = () => {
@@ -336,8 +337,16 @@ function fillOptions() { // the choices that apply to every child
   $("holeEdge").disabled = !(+prefs.holeD > 0);
   $("ornColor").value = prefs.ornColor; $("vinylColor").value = prefs.vinylColor;
   $("nameOn").checked = prefs.nameOn; $("caps").checked = prefs.caps; $("place").value = round ? prefs.place : "below"; $("place").disabled = !round;
-  $("font").value = prefs.font; $("tsize").value = prefs.tsize;
-  $("font2").value = prefs.font2; $("tsize2").value = prefs.tsize2;
+  const auto = prefs.autoSize, autoLetter = +(0.085 * prefs.ornD).toFixed(2); // the same sum the files use
+  $("font").value = prefs.font; $("tsize").value = auto ? autoLetter : prefs.tsize;
+  $("font2").value = prefs.font2; $("tsize2").value = auto ? +(autoLetter * prefs.tsize2 / prefs.tsize).toFixed(2) : prefs.tsize2;
+  $("autoSize").checked = auto;
+  for (const id of ["height", "sizeAll", "tsize", "tsize2"]) $(id).disabled = auto; // worked out for you while it is on
+  const chosen = [prefs.font, prefs.font2 || prefs.font].map((k) => fonts.find((f) => f.key === k));
+  $("bold").checked = prefs.bold;
+  $("bold").disabled = fonts.length > 0 && !chosen.some((f) => f && f.bold); // none of the fonts in use has a bold version
+  $("thick").value = prefs.thick;
+  $("thickV").textContent = +prefs.thick > 0 ? `+${(+prefs.thick).toFixed(3)} in` : "as the font is";
   if (document.activeElement !== $("line2")) $("line2").value = prefs.line2;
   $("border").value = prefs.border; $("space").value = prefs.space; $("space").disabled = prefs.border === "ornament";
   $("baseMm").value = prefs.baseMm; $("raiseMm").value = prefs.raiseMm; $("thickMm").value = prefs.thickMm;
@@ -366,6 +375,8 @@ function refreshPreview() {
     const it = cur, seq = ++previewSeq;
     if (!it) return;
     await queue; // after any save that is on its way
+    if (prefs.autoSize && it.outline.bbox) await autoSize([it], it.name);
+    if (seq !== previewSeq || it !== cur) return;
     let r;
     try {
       r = await api("GET", `/api/items/${it.id}/preview?${exportQuery()}&name=${encodeURIComponent(it.name)}` +
@@ -380,6 +391,22 @@ function refreshPreview() {
       : `Silhouette ${o.height_in.toFixed(2)} in tall × ${o.width_in.toFixed(2)} in wide` + (bad ? " · too big for this ornament" : "");
     show3d();
   }, 90);
+}
+// Size automatically: the server works out the tallest silhouette that fits the
+// ornament as it is set up now (lettering, hanging hole) and saves it.
+async function autoSize(list, name) {
+  const ids = list.filter((it) => it.outline.bbox).map((it) => it.id).join(",");
+  if (!ids) return;
+  let rs;
+  try {
+    rs = await api("POST", `/api/autosize?ids=${ids}&${exportQuery()}` + (name === undefined ? "" : `&name=${encodeURIComponent(name)}`));
+  } catch { return; }
+  for (const r of rs) {
+    const it = items.find((i) => i.id === r.id);
+    if (!it) continue;
+    it.settings.height_in = r.settings.height_in; it.outline = r.outline;
+    if (it === cur) $("height").value = r.settings.height_in;
+  }
 }
 // The picture of the 3D file, also drawn by the server from the real model.
 // Only while that section is open: it takes a moment to make.
@@ -474,6 +501,9 @@ function exportQuery() { // what goes around and under the silhouette, for every
   if (fonts.length) {
     if (prefs.nameOn) q.set("name_on", "1");
     if (prefs.caps) q.set("caps", "1");
+    if (prefs.bold) q.set("bold", "1");
+    if (+prefs.thick > 0) q.set("thick", prefs.thick);
+    if (prefs.autoSize) q.set("auto", "1");
     if (prefs.line2.trim()) q.set("line2", prefs.line2);
     q.set("place", prefs.ornShape === "circle" ? prefs.place : "below");
     q.set("font", prefs.font); q.set("tsize", prefs.tsize);
@@ -496,6 +526,10 @@ option("ornColor", "input", (t) => { prefs.ornColor = t.value; });
 option("vinylColor", "input", (t) => { prefs.vinylColor = t.value; });
 option("nameOn", "change", (t) => { prefs.nameOn = t.checked; });
 option("caps", "change", (t) => { prefs.caps = t.checked; });
+option("bold", "change", (t) => { prefs.bold = t.checked; });
+option("thick", "input", (t) => { prefs.thick = Math.min(0.08, Math.max(0, +t.value || 0)); });
+option("thick", "dblclick", (t) => { prefs.thick = 0; });
+option("autoSize", "change", (t) => { prefs.autoSize = t.checked; });
 option("line2", "input", (t) => { prefs.line2 = t.value; });
 option("place", "change", (t) => { prefs.place = t.value; });
 option("font", "change", (t) => { prefs.font = t.value; });
@@ -514,6 +548,7 @@ $("quality").addEventListener("change", (e) => { prefs.quality = e.target.value;
 async function download(url) {
   flushSettings(); // the file must match what is on screen
   await queue;
+  if (prefs.autoSize && !cur) await autoSize(targets()); // from the gallery: everyone in the file is sized first
   const a = document.createElement("a");
   a.href = url; a.download = "";
   document.body.append(a); a.click(); a.remove();
@@ -522,6 +557,7 @@ $("svgBtn").onclick = () => download(`/api/items/${cur.id}/export.svg?${exportQu
 async function toCricut(url) { // the file goes into the "For Cricut" folder, Design Space opens, the file's place is copied
   flushSettings(); // the file must match what is on screen
   await queue;
+  if (prefs.autoSize && !cur) await autoSize(targets()); // from the gallery: everyone on the sheet is sized first
   busy("Making the file for Cricut…");
   let r;
   try { r = await api("POST", url); } catch { busy("The file for Cricut could not be made.", 8000); return; }

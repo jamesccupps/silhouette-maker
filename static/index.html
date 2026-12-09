@@ -239,6 +239,7 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
       <div class="in">
         <svg id="orn" viewBox="0 0 1 1" data-tip="How it will look on the ornament, drawn by the same code that writes the files, at true proportions."></svg>
         <div id="size"></div>
+        <label class="check" data-tip="Let the app choose the sizes: the silhouette as tall as fits this ornament with its lettering and hanging hole, with a little air, and the letters sized from the ornament's width. Everyone gets their own best size. Untick to type the sizes yourself."><input type="checkbox" id="autoSize"> Size the silhouette and lettering to fit</label>
         <div class="row">
           <label class="field" style="flex:1" data-tip="How tall the cut silhouette is, in inches, from the top of the head to the neckline."><span>Silhouette height (in)</span><input type="number" id="height" min="0.25" max="24" step="0.05"></label>
           <button id="sizeAll" style="flex:1.2;align-self:flex-end;white-space:nowrap" data-tip="Give everyone this silhouette height, so all the ornaments match. Photos added later get it too.">Same for everyone</button>
@@ -278,6 +279,8 @@ input[type=color]{width:100%;height:32px;padding:2px;background:var(--bg);border
       <div class="in">
         <label class="check" data-tip="Letter the person's name (from the Name box at the top) on the ornament."><input type="checkbox" id="nameOn"> Put the name on it</label>
         <label class="check" data-tip="Letter the name and the second line in capitals. Capitals in a bold font are thicker and simpler, so they are easier to weed and to transfer."><input type="checkbox" id="caps"> ALL CAPITALS</label>
+        <label class="check" data-tip="Use the bold version of the chosen font. Greyed out when the font has no bold version on this computer: use Letter thickness below instead."><input type="checkbox" id="bold"> Bold</label>
+        <label class="field" data-tip="Fatten the strokes of every letter, in any font, by this much. Thicker letters are easier to weed and to transfer. Too much and the holes in letters such as A and O close up: the picture above shows it. Double-click the slider to go back to the font as it is."><span>Letter thickness <b id="thickV"></b></span><input type="range" id="thick" min="0" max="0.06" step="0.005"></label>
         <div class="row">
           <label class="field" style="flex:2" data-tip="The font for the name. Every font installed on this computer is listed; the suggested ones cut well. Install a new font in Windows, restart the app, and it appears here."><span>Name font</span><select id="font"></select></label>
           <label class="field" style="flex:1" data-tip="How big the name's letters are, in inches. It shrinks by itself if the name would not fit."><span>Size (in)</span><input type="number" id="tsize" min="0.08" max="2" step="0.02"></label>

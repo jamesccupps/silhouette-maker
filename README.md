@@ -188,10 +188,16 @@ the ornament's edge to the nearest edge of the hole). The hole is drawn at its
 true size and the silhouette moves down just enough to stay clear of it. Type 0
 for an ornament without a hole.
 
+Tick **Size the silhouette and lettering to fit** to let the app choose the
+sizes: each silhouette as tall as fits the ornament with its lettering and
+hole, with a little air, and the letters sized from the ornament's width. From
+the gallery, everyone is sized before a sheet, a zip or a print is made.
+
 Under **Lettering**, tick **Put the name on it** and, if you like, type a
 **Second line** (the year, a class name). The second line starts at the name's
-size; each has its own font and size. **ALL CAPITALS** with a bold font gives
-thicker, simpler letters that are easier to weed and transfer. Each line has
+size; each has its own font and size. **ALL CAPITALS** and **Bold** (the font's own bold version, when it has one)
+give thicker, simpler letters that are easier to weed and transfer, and
+**Letter thickness** fattens the strokes of any font by the amount you set. Each line has
 its own font and size, and every font installed on the computer is offered,
 with a few that cut well suggested at the top; install a new font in Windows,
 restart the app, and it is in the list. The letters can sit straight under the

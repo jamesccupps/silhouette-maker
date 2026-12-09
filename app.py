@@ -278,6 +278,9 @@ def _export_opts() -> dict:
             "name_on": a.get("name_on") == "1" or a.get("text") in ("name", "both"),
             "line2": (a.get("line2") or "")[:40],
             "caps": a.get("caps") == "1",
+            "bold": a.get("bold") == "1",
+            "thick": _num(a.get("thick"), 0.0, 0.08, 0.0),  # inches added to the letters' strokes
+            "auto": a.get("auto") == "1",  # lettering sized from the ornament
             "place": "arc" if a.get("place") == "arc" else "below",
             "font": (a.get("font") or "serif")[:120],  # the engine falls back when it is not a font here
             "tsize": _num(a.get("tsize"), 0.08, 2.0, 0.3),
@@ -507,6 +510,27 @@ def height_for_all():
         if meta["settings"].get("height_in") != h:
             meta["settings"]["height_in"] = h
             _save_meta(d, meta)
+        out.append(_public(d, meta))
+    return jsonify(out)
+
+
+@app.post("/api/autosize")
+def autosize():
+    """Give the photos in ?ids= (or every photo) the silhouette height that
+    fills the ornament described by the rest of the query, lettering and
+    hanging hole counted (engine.auto_height). ?name= is the name as typed, for
+    one photo whose name is still on its way."""
+    opts = _export_opts()
+    ids = [i for i in request.args.get("ids", "").split(",") if i]
+    found = [(d, _meta(d)) for d in map(_dir, ids)] if ids else _items()
+    out = []
+    for d, meta in found:
+        if _outline_json(d, meta)["bbox"]:
+            name = request.args.get("name", meta["name"])[:60] if len(found) == 1 else meta["name"]
+            h = engine.auto_height(_result(d, meta), meta["settings"], opts, name)
+            if h and abs(h - float(meta["settings"].get("height_in") or 0)) > 1e-6:
+                meta["settings"]["height_in"] = h
+                _save_meta(d, meta)
         out.append(_public(d, meta))
     return jsonify(out)
 

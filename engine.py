@@ -9,7 +9,9 @@ import gc
 import hashlib
 import json
 import logging
+import math
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -414,6 +416,8 @@ BORDER_FILL = "#d9b27c"
 TEXT_FILL = "#3a3a3a"
 TEXT_GAP = 0.12  # inches between the shape and the first line of text
 HOLE_GAP = 0.08  # inches kept clear between the ornament's hanging hole and the shape
+AUTO_FILL = 0.95  # sized automatically, the shape is this much of the tallest that fits: a little air
+AUTO_LETTER = 0.085  # sized automatically, letters are this much of the ornament's width (0.3 in on 3.5 in)
 
 # ---- lettering -------------------------------------------------------------
 # Design Space ignores <text> in an uploaded SVG, so names are written as
@@ -530,10 +534,25 @@ def resolve_font(key) -> str | None:
     return next(iter(sorted(reg, key=lambda k: reg[k][2].lower())), None)
 
 
-def fonts() -> list[dict]:
-    """Every lettering choice here, by name: [{"key", "label", "suggested"}]."""
+def bold_of(key):
+    """The bold version of a font here (its key): the font itself when it is
+    already bold or black, None when this computer has no bold one for it."""
     reg = _registry()
-    return [{"key": k, "label": v[2], "suggested": k in _SUGGESTED}
+    if key not in reg:
+        return None
+    label = reg[key][2]
+    if re.search(r"\b(bold|black|heavy)\b", label, re.I):
+        return key
+    by_label = {v[2].lower(): k for k, v in reg.items()}
+    slant = re.search(r"\s+(italic|oblique)$", label, re.I)
+    want = f"{label[:slant.start()]} Bold{slant.group(0)}" if slant else f"{label} Bold"
+    return by_label.get(want.lower())
+
+
+def fonts() -> list[dict]:
+    """Every lettering choice here, by name: [{"key", "label", "suggested", "bold" (it has a bold version)}]."""
+    reg = _registry()
+    return [{"key": k, "label": v[2], "suggested": k in _SUGGESTED, "bold": bold_of(k) is not None}
             for k, v in sorted(reg.items(), key=lambda kv: kv[1][2].lower())]
 
 
@@ -778,18 +797,29 @@ def _opts(opts) -> dict:
     font, tsize: the name's font (see fonts()) and letter size in inches
     font2, tsize2: the same for the second line (by default the name's font and size)
         Sizes are what you ask for; lettering shrinks when it would not fit.
+    bold: use each font's bold version, where this computer has one
+    thick: fatten every letter's strokes by this many inches in all (any font), for easier weeding
+    auto: size the lettering from the ornament (AUTO_LETTER of its width; the second line keeps
+        its proportion to the name). The shape's own automatic size is auto_height().
     caps: letter everything in capitals (thicker, simpler letters: easier to weed and transfer)
     hole, hole_edge: the ornament's hanging hole: how wide it is (0 = none) and how far
         its edge is from the ornament's top edge, in inches (see hole_at). The shape
         moves down just enough to stay clear of it.
     """
     o = {"border": "none", "space": 0.0, "shape": "circle", "orn": 3.0, "orn_h": 0.0,
-         "hole": 0.0, "hole_edge": 0.125, "caps": False,
+         "hole": 0.0, "hole_edge": 0.125, "caps": False, "bold": False, "thick": 0.0, "auto": False,
          "name_on": False, "line2": "", "place": "below", "font": "serif", "tsize": 0.3,
          "font2": None, "tsize2": None, **(opts or {})}
     o["font"] = resolve_font(o["font"])
     o["font2"] = resolve_font(o["font2"]) if o["font2"] else o["font"]
+    if o["bold"]:
+        o["font"], o["font2"] = (bold_of(f) or f for f in (o["font"], o["font2"]))
     o["tsize2"] = float(o["tsize2"]) if o["tsize2"] else float(o["tsize"])
+    if o["auto"] and o["auto"] != "done":  # once: _opts runs again on its own result
+        ratio = o["tsize2"] / max(0.01, float(o["tsize"]))
+        o["tsize"] = round(AUTO_LETTER * float(o["orn"]), 3)
+        o["tsize2"] = round(o["tsize"] * ratio, 3)
+        o["auto"] = "done"
     if o["border"] == "circle":  # the name older links use
         o["border"] = "ornament"
     if o["shape"] not in ORNAMENTS:
@@ -944,6 +974,27 @@ def _layout(result: dict, settings: dict, opts, name: str, framed: bool = False)
             "arc": dict(arc, cx=cx, cy=cy) if arc else None, "o": o}
 
 
+def auto_height(result: dict, settings: dict, opts=None, name: str = ""):
+    """The height (inches) that fills the ornament: the tallest the shape can be
+    with its lettering and still fit, clear of the hanging hole, less a little
+    air (AUTO_FILL), to the nearest 0.05 in down. None when nothing fits."""
+    o = _opts(opts)
+
+    def fits(h: float) -> bool:
+        return _layout(result, {**settings, "height_in": h}, o, name, framed=True)["fits"]
+
+    lo, hi = 0.25, max(orn_size(o))
+    if not fits(lo):
+        return None
+    if fits(hi):
+        lo = hi
+    else:
+        for _ in range(10):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if fits(mid) else (lo, mid)
+    return max(0.25, round(math.floor(lo * AUTO_FILL / 0.05 + 1e-9) * 0.05, 2))
+
+
 def layout(result: dict, settings: dict, opts=None, name: str = ""):
     """(width, height, shape_x, shape_y) of one exported piece, in inches."""
     lay = _layout(result, settings, opts, name)
@@ -968,9 +1019,29 @@ def _piece(name: str, result: dict, settings: dict, lay: dict, x: float, y: floa
     if lay["arc"]:
         a = lay["arc"]
         td += arc_d([(t, f, size * u) for t, f, size in a["segments"]], (x + a["cx"]) * u, (y + a["cy"]) * u, a["radius"] * u)
+    if td and float(o.get("thick") or 0) > 0:
+        td = _thick_letters_d(lay, x, y, u) or td
     if td:
         out += f'<path fill="{text_fill}" d="{td}"><title>{_xml(name)} lettering</title></path>\n'
     return out
+
+
+def _thick_letters_d(lay: dict, x: float, y: float, u: float) -> str:
+    """Path data for the fattened lettering of a laid-out piece at (x, y) inches.
+    The same shape the 3D files use (model3d.lettering_shape), so both match."""
+    import model3d  # here, not at the top: model3d itself imports this module
+    from shapely.geometry.polygon import orient
+
+    shape = model3d.lettering_shape(lay)
+    if shape is None or shape.is_empty:
+        return ""
+    k = u / model3d.MM
+    out = []
+    for poly in (shape.geoms if hasattr(shape, "geoms") else [shape]):
+        for ring in [orient(poly).exterior, *orient(poly).interiors]:  # outside one way round, holes the other
+            pts = list(ring.coords)[:-1]
+            out.append("M" + "L".join(f"{x * u + px * k:.2f} {y * u - py * k:.2f}" for px, py in pts) + "Z")
+    return "".join(out)
 
 
 def piece_svg(name: str, result: dict, settings: dict, opts, x: float, y: float) -> str:

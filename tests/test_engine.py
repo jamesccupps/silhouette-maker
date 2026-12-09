@@ -288,7 +288,7 @@ def test_fonts_are_listed_by_name_and_old_choices_still_work():
     fonts = engine.fonts()
     labels = [f["label"] for f in fonts]
     assert labels == sorted(labels, key=str.lower) and len(set(labels)) == len(labels)
-    assert all(set(f) == {"key", "label", "suggested"} for f in fonts)
+    assert all(set(f) == {"key", "label", "suggested", "bold"} for f in fonts)
     keys = {f["key"] for f in fonts}
     for old in ("serif", "sans", "bold", "script", "not a font", None, ""):
         assert engine.resolve_font(old) in keys  # always something usable
@@ -423,3 +423,49 @@ def test_the_shape_may_not_run_over_curved_lettering():
     assert ok["fits"]
     res, s, o, _ = _on_orn(place="arc")
     assert not engine._layout(res, {**s, "height_in": 3.0}, o, "Ava")["fits"]
+
+
+# ---- bold, thicker letters, automatic sizes ------------------------------------
+def test_bold_uses_the_fonts_bold_version_when_there_is_one():
+    reg = engine._registry()
+    have = [(k, engine.bold_of(k)) for k in reg if engine.bold_of(k) not in (None, k)]
+    if not have:
+        pytest.skip("no font here has a separate bold version")
+    plain, bold = have[0]
+    assert "bold" in reg[bold][2].lower() and engine.bold_of(bold) == bold
+    o = engine._opts({"font": plain, "bold": True})
+    assert o["font"] == o["font2"] == bold
+    assert engine._opts({"font": plain})["font"] == plain
+    assert engine._opts(o)["font"] == bold                      # running it again changes nothing
+    assert any(f["bold"] for f in engine.fonts())
+
+
+def test_letter_thickness_fattens_the_letters_in_the_file_and_the_3d_shape():
+    import model3d
+    res, s, o, lay = _on_orn()
+    _, _, o2, fat = _on_orn(thick=0.03)
+    thin_shape, fat_shape = model3d.lettering_shape(lay), model3d.lettering_shape(fat)
+    assert fat_shape.area > thin_shape.area * 1.15 and fat_shape.contains(thin_shape.buffer(-0.01))
+    a, b = engine.svg_single(res, s, "Ava", o), engine.svg_single(res, s, "Ava", o2)
+    da, db = (re.search(r'd="([^"]+)"><title>Ava lettering', x).group(1) for x in (a, b))
+    assert da != db and "C" not in db and db.count("Z") >= 5    # plain lines: every letter, and the hole in each A
+    assert engine.svg_single(res, s, "Ava", {**o, "thick": 0}) == a
+
+
+def test_automatic_height_fills_the_ornament_and_still_fits():
+    res, s, o, _ = _on_orn(hole=0.125, hole_edge=0.125)
+    h = engine.auto_height(res, s, o, "Ava")
+    assert 1.9 < h < 3.5 and round(h / 0.05, 6) == round(h / 0.05)
+    assert engine._layout(res, {**s, "height_in": h}, o, "Ava", framed=True)["fits"]
+    assert not engine._layout(res, {**s, "height_in": h / engine.AUTO_FILL + 0.12}, o, "Ava", framed=True)["fits"]
+    bare = engine.auto_height(res, s, {**o, "name_on": False, "line2": ""}, "Ava")
+    assert bare > h                                             # no lettering: more room for the shape
+    assert engine.auto_height(res, s, {**o, "orn": 7.0}, "Ava") > h * 1.8
+
+
+def test_automatic_lettering_follows_the_ornament_and_keeps_the_lines_in_proportion():
+    o = engine._opts({"orn": 3.5, "tsize": 0.4, "tsize2": 0.2, "auto": True})
+    assert o["tsize"] == pytest.approx(0.2975, abs=1e-3) and o["tsize2"] == pytest.approx(o["tsize"] / 2, abs=1e-3)
+    again = engine._opts(o)
+    assert (again["tsize"], again["tsize2"]) == (o["tsize"], o["tsize2"])
+    assert engine._opts({"orn": 7.0, "auto": True})["tsize"] == pytest.approx(2 * o["tsize"], abs=2e-3)

@@ -95,7 +95,13 @@ def lettering_shape(lay: dict):
     letters = [_rings_to_shape([[(x, -y) for x, y in ring] for ring in glyph], by_direction=True)
                for glyph in pen.glyphs if glyph]
     letters = [g for g in letters if not g.is_empty]
-    return _solid(unary_union(letters)) if letters else None
+    if not letters:
+        return None
+    shape = _solid(unary_union(letters))
+    thick = float(lay.get("o", {}).get("thick") or 0)
+    if thick > 0:  # fatter strokes, by thick inches in all: half on each side, corners rounded
+        shape = _solid(shape.buffer(thick / 2 * MM, quad_segs=6))
+    return shape
 
 
 def _hang(base, cx: float, across: float, how: str, keep_clear):

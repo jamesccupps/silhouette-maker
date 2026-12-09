@@ -626,3 +626,30 @@ def test_the_second_line_is_the_names_size_unless_given_its_own():
     o = engine._opts({"tsize": 0.4})
     assert o["tsize2"] == 0.4
     assert engine._opts({"tsize": 0.4, "tsize2": 0.2})["tsize2"] == 0.2
+
+
+def test_autosize_gives_each_person_the_height_that_fits(client):
+    a, b = add(client, name="Ava.jpg"), add(client, name="Ben.jpg")
+    q = "border=ornament&orn=3.5&hole=0.125&hole_edge=0.125&name_on=1&line2=2026&auto=1"
+    got = client.post(f"/api/autosize?ids={a['id']}&{q}", base_url=BASE).get_json()
+    assert [g["id"] for g in got] == [a["id"]] and 1.5 < got[0]["settings"]["height_in"] < 3.5
+    assert got[0]["outline"]["height_in"] == got[0]["settings"]["height_in"]
+    everyone = client.post(f"/api/autosize?{q}", base_url=BASE).get_json()
+    assert {g["id"] for g in everyone} == {a["id"], b["id"]}
+    assert all(g["settings"]["height_in"] == got[0]["settings"]["height_in"] for g in everyone)  # the same drawn shape
+    p = client.get(f"/api/items/{a['id']}/preview?{q}", base_url=BASE).get_json()
+    assert p["fits"]
+    small = client.post(f"/api/autosize?ids={a['id']}&{q.replace('orn=3.5', 'orn=2')}", base_url=BASE).get_json()
+    assert small[0]["settings"]["height_in"] < got[0]["settings"]["height_in"]
+    assert client.get(f"/api/autosize?{q}", base_url=BASE).status_code == 405
+
+
+def test_bold_thickness_and_auto_reach_the_files(client):
+    it = add(client)
+    base = f"/api/items/{it['id']}/export.svg?border=ornament&orn=3.5&name_on=1&line2=2026"
+    plain = client.get(base, base_url=BASE).data
+    assert client.get(base + "&thick=0.03", base_url=BASE).data != plain
+    assert client.get(base + "&auto=1&tsize=0.1", base_url=BASE).data == client.get(base + "&auto=1&tsize=0.1&tsize2=0.1", base_url=BASE).data
+    assert client.get(base + "&thick=nan&bold=maybe", base_url=BASE).data == plain   # nonsense is ignored
+    fonts = client.get("/api/fonts", base_url=BASE).get_json()["fonts"]
+    assert all(isinstance(f["bold"], bool) for f in fonts)
