@@ -588,3 +588,41 @@ def test_no_note_when_nothing_newer_or_no_answer(client, monkeypatch, answer):
 def test_versions_compare_by_number_not_by_letters():
     assert server._ver("v0.10.0") > server._ver("0.9.9")
     assert server._ver("1.0") is None and server._ver("v1.2.3-beta") is None
+
+
+@pytest.fixture
+def no_design_space(monkeypatch):
+    """Send to Cricut must never start the real Design Space from a test."""
+    started = []
+    monkeypatch.setattr(server, "_start_design_space", lambda: started.append(1) or True)
+    monkeypatch.setattr(server, "_design_space", lambda: "there")
+    return started
+
+
+def test_send_to_cricut_writes_the_file_and_opens_design_space(client, no_design_space):
+    it = add(client, name="Ava Lee.jpg")
+    r = client.post(f"/api/cricut?id={it['id']}&border=ornament&orn=3.5&hole=0.125&name_on=1&line2=2026",
+                    base_url=BASE).get_json()
+    f = server._cricut_dir() / "Ava Lee.svg"
+    assert r == {"files": [str(f)], "folder": str(server._cricut_dir()), "installed": True, "opened": True}
+    assert no_design_space == [1]
+    same = client.get(f"/api/items/{it['id']}/export.svg?border=ornament&orn=3.5&hole=0.125&name_on=1&line2=2026",
+                      base_url=BASE).data
+    assert f.read_bytes() == same and b'width="3.5000in"' in same      # exactly the download, at the size shown
+    assert server._cricut_dir().parent == server.DATA.parent and f.parent != server.DATA  # never inside data
+
+
+def test_send_to_cricut_takes_a_sheet_of_the_chosen_people(client, no_design_space):
+    a, b = add(client, name="Ava.jpg"), add(client, name="Ben.jpg")
+    r = client.post(f"/api/cricut?what=sheet&ids={a['id']},{b['id']}&w=11.5&h=11.5", base_url=BASE).get_json()
+    assert [f.rsplit("\\", 1)[-1].rsplit("/", 1)[-1] for f in r["files"]] == ["Silhouettes sheet.svg"]
+    text = (server._cricut_dir() / "Silhouettes sheet.svg").read_text(encoding="utf-8")
+    assert 'width="11.5000in"' in text and text.count("<path") == 2
+    assert client.post("/api/cricut?id=../../x", base_url=BASE).status_code in (400, 404)
+    assert client.get(f"/api/cricut?id={a['id']}", base_url=BASE).status_code == 405
+
+
+def test_the_second_line_is_the_names_size_unless_given_its_own():
+    o = engine._opts({"tsize": 0.4})
+    assert o["tsize2"] == 0.4
+    assert engine._opts({"tsize": 0.4, "tsize2": 0.2})["tsize2"] == 0.2

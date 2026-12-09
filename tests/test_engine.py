@@ -270,10 +270,10 @@ def test_name_and_second_line_have_their_own_font_and_size():
     o = {"name_on": True, "line2": "2026", "font": a, "tsize": 0.34, "font2": b, "tsize2": 0.18, "orn": 4.0}
     (t1, s1, _, base1, f1), (t2, s2, _, base2, f2) = engine._layout(r, s, o, "Ava", framed=True)["texts"]
     assert (t1, s1, f1) == ("Ava", 0.34, a) and (t2, s2, f2) == ("2026", 0.18, b) and base2 > base1
-    # left alone, the second line uses the name's font, a little smaller
+    # left alone, the second line uses the name's font and size
     (_, s1, _, _, f1), (_, s2, _, _, f2) = engine._layout(r, s, {"name_on": True, "line2": "2026", "font": a, "tsize": 0.3,
                                                                 "orn": 4.0}, "Ava", framed=True)["texts"]
-    assert f2 == f1 == a and s2 == pytest.approx(0.24)
+    assert f2 == f1 == a and s2 == pytest.approx(0.3)
     # curved: both parts keep their own font and their sizes stay in proportion when squeezed
     arc = engine._layout(r, s, dict(o, place="arc", orn=3.0, tsize=0.6, tsize2=0.3), "Annabelle Montgomery")["arc"]
     (_, fa, sa), (_, fb, sb) = arc["segments"]
@@ -355,3 +355,71 @@ def test_a_shape_that_reaches_the_edge_of_the_photo_is_still_traced_when_smoothe
     assert r["loops"], "nothing to cut"
     (x0, y0, x1, y1), (a0, b0, a1, b1) = r["bbox"], plain["bbox"]
     assert abs((x1 - x0) - (a1 - a0)) < 0.1 * (a1 - a0) and abs((y1 - y0) - (b1 - b0)) < 0.1 * (b1 - b0)
+
+
+# ---- the ornament's hanging hole ----------------------------------------------
+def _on_orn(**opts):
+    mask = bust()
+    res = engine.outline(mask, engine.DEFAULT_SETTINGS)
+    s = {**engine.DEFAULT_SETTINGS, "height_in": 1.9}
+    o = {"border": "ornament", "shape": "circle", "orn": 3.5, "name_on": True, "line2": "2026", **opts}
+    return res, s, o, engine._layout(res, s, o, "Ava")
+
+
+def test_no_hole_leaves_the_layout_as_it_was():
+    _, _, _, a = _on_orn()
+    _, _, _, b = _on_orn(hole=0, hole_edge=0.25)
+    assert (a["ox"], a["oy"], a["texts"]) == (b["ox"], b["oy"], b["texts"])
+    assert engine.hole_at(engine._opts({"hole": 0})) is None
+
+
+def test_the_hole_sits_where_it_was_measured():
+    hy, hr = engine.hole_at(engine._opts({"shape": "circle", "orn": 3.5, "hole": 0.25, "hole_edge": 0.25}))
+    assert hr == pytest.approx(0.125)
+    assert hy - hr == pytest.approx(-1.75 + 0.25)  # its top edge, a quarter inch under the ornament's
+    assert engine.hole_at(engine._opts({"shape": "heart", "hole": 0.25})) is None
+
+
+def test_the_shape_moves_down_only_as_far_as_the_hole_needs():
+    res, s, o, plain = _on_orn()
+    _, _, _, holed = _on_orn(hole=0.25, hole_edge=0.25)
+    assert holed["fits"]
+    assert holed["oy"] > plain["oy"]                      # the head would have sat on the hole
+    pts = engine._shape_points(res, s)
+    hy, hr = engine.hole_at(engine._opts(o | {"hole": 0.25, "hole_edge": 0.25}))
+    xs, ys = pts[:, 0] + holed["ox"] - holed["cx"], pts[:, 1] + holed["oy"] - holed["cy"]
+    gap = np.hypot(xs, ys - hy).min() - hr                # the outline's nearest point to the hole's edge
+    assert engine.HOLE_GAP * 0.9 <= gap <= engine.HOLE_GAP * 1.6
+    _, _, _, small = _on_orn(hole=0.1, hole_edge=0.05, name_on=False, line2="")
+    _, _, _, none = _on_orn(name_on=False, line2="")
+    assert small["oy"] == none["oy"]                      # a hole well above the head moves nothing
+
+
+def test_the_ornament_in_the_file_has_the_hole_cut_out():
+    res, s, o, _ = _on_orn(hole=0.25, hole_edge=0.25)
+    svg = engine.svg_single(res, s, "Ava", o)
+    orn = re.search(r'<path fill-rule="evenodd" d="([^"]+)" fill="#d9b27c"><title>Ava ornament</title>', svg)
+    assert orn and orn.group(1).count("Z") == 2           # the outside and the hole, one layer
+    assert "A" not in orn.group(1)                        # curves only: no arc commands
+    assert 'width="3.5000in" height="3.5000in"' in svg
+    plain = engine.svg_single(res, s, "Ava", {**o, "hole": 0})
+    assert "<ellipse" in plain
+
+
+def test_a_hole_too_big_to_avoid_is_reported():
+    _, _, _, lay = _on_orn(orn=2.0, hole=0.6, hole_edge=0.3)
+    assert not lay["fits"]
+
+
+def test_all_capitals_letters_both_lines_in_capitals():
+    _, _, _, lay = _on_orn(caps=True, line2="est. 2026")
+    assert [t for t, *_ in lay["texts"]] == ["AVA", "EST. 2026"]
+    _, _, _, lay = _on_orn(caps=True, place="arc")
+    assert [t.strip() for t, _, _ in lay["arc"]["segments"]] == ["AVA", "2026"]
+
+
+def test_the_shape_may_not_run_over_curved_lettering():
+    _, _, _, ok = _on_orn(place="arc")
+    assert ok["fits"]
+    res, s, o, _ = _on_orn(place="arc")
+    assert not engine._layout(res, {**s, "height_in": 3.0}, o, "Ava")["fits"]

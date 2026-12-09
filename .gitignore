@@ -1,6 +1,7 @@
 .venv/
 data/
 .test-data/
+For Cricut/
 __pycache__/
 .pytest_cache/
 .claude/

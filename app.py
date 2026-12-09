@@ -7,7 +7,9 @@ import json
 import logging
 import math
 import re
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -271,8 +273,11 @@ def _export_opts() -> dict:
             "shape": a.get("shape") if a.get("shape") in engine.ORNAMENTS else "circle",
             "orn": _num(a.get("orn"), 0.5, 24.0, 3.0),
             "orn_h": _num(a.get("orn_h"), 0.0, 24.0, 0.0),
+            "hole": _num(a.get("hole"), 0.0, 3.0, 0.0),  # the hanging hole: width, and its edge from the top edge
+            "hole_edge": _num(a.get("hole_edge"), 0.0, 6.0, 0.125),
             "name_on": a.get("name_on") == "1" or a.get("text") in ("name", "both"),
             "line2": (a.get("line2") or "")[:40],
+            "caps": a.get("caps") == "1",
             "place": "arc" if a.get("place") == "arc" else "below",
             "font": (a.get("font") or "serif")[:120],  # the engine falls back when it is not a font here
             "tsize": _num(a.get("tsize"), 0.08, 2.0, 0.3),
@@ -557,6 +562,66 @@ def export_sheet():
                      download_name="silhouettes-sheets.zip")
 
 
+def _cricut_dir() -> Path:
+    """Where Send to Cricut puts its files: a folder next to the data, so they are easy to find again."""
+    return DATA.parent / "For Cricut"
+
+
+def _design_space():
+    """Cricut Design Space on this computer (its program file), or None."""
+    if sys.platform == "win32":
+        exe = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Cricut Design Space" / "Cricut Design Space.exe"
+        return exe if exe.is_file() else None
+    if sys.platform == "darwin":
+        appdir = Path("/Applications/Cricut Design Space.app")
+        return appdir if appdir.exists() else None
+    return None
+
+
+def _start_design_space() -> bool:
+    """Open Design Space (or bring it forward when it is already open). Nothing is
+    sent to it: Cricut gives other programs no way in, so the upload is still a
+    few clicks there."""
+    exe = _design_space()
+    if not exe:
+        return False
+    try:
+        subprocess.Popen(["open", str(exe)] if sys.platform == "darwin" else [str(exe)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
+@app.post("/api/cricut")
+def send_to_cricut():
+    """Write the cut file where Design Space can pick it up, and open Design Space.
+    ?id=<photo> for one person, or ?what=sheet&ids=...&w=&h= for the chosen
+    people packed onto sheets. -> {"files", "folder", "opened", "installed"}"""
+    opts, out = _export_opts(), _cricut_dir()
+    made = []
+    if request.args.get("what") == "sheet":
+        items = _chosen()
+        if not items:
+            abort(409)
+        sheets = engine.svg_sheets(items, _num(request.args.get("w"), 2.0, 24.0, 11.5),
+                                   _num(request.args.get("h"), 2.0, 24.0, 11.5), opts=opts)
+        made = [("Silhouettes sheet.svg" if len(sheets) == 1 else f"Silhouettes sheet {i}.svg", s)
+                for i, s in enumerate(sheets, 1)]
+    else:
+        d = _dir(request.args.get("id", ""))
+        meta = _meta(d)
+        res = _result(d, meta)
+        if not res["loops"]:
+            abort(409)
+        made = [(f"{_safe_name(meta['name'])}.svg", engine.svg_single(res, meta["settings"], meta["name"], opts))]
+    out.mkdir(parents=True, exist_ok=True)
+    for filename, text in made:
+        (out / filename).write_text(text, encoding="utf-8", newline="\n")
+    return jsonify({"files": [str(out / filename) for filename, _ in made], "folder": str(out),
+                    "installed": _design_space() is not None, "opened": _start_design_space()})
+
+
 @app.get("/api/svgs.zip")
 def export_zip():
     items = _chosen()
@@ -633,13 +698,8 @@ def preview(item_id):
     on = engine.on_ornament(name, res, meta["settings"], o, fill=fg,
                             orn_attrs=f'fill="{bg}" stroke="#00000033" stroke-width="1"')
     u, pad = engine.UNITS_PER_INCH, 0.12
-    ow, oh = engine.orn_size(engine._opts(o))
-    hole = ""
-    if o["shape"] not in ("heart", "star"):  # where the ribbon goes
-        hole = (f'<circle cx="{on["w"] / 2 * u:.2f}" cy="{(on["h"] / 2 - oh / 2 + 0.06 * oh) * u:.2f}" '
-                f'r="{0.02 * ow * u:.2f}" fill="#00000066"/>')
     return jsonify({"viewBox": f"{-pad * u:.2f} {-pad * u:.2f} {(on['w'] + 2 * pad) * u:.2f} {(on['h'] + 2 * pad) * u:.2f}",
-                    "html": on["body"] + hole, "fits": on["fits"]})
+                    "html": on["body"], "fits": on["fits"]})  # the hanging hole is part of the ornament
 
 
 @app.get("/print")

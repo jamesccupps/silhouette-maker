@@ -30,6 +30,11 @@ never real photos.
 
 ## How it is built
 
+- Cricut: no program but Design Space can drive the machine (encrypted; do not try). `POST /api/cricut` writes
+  the SVG into `For Cricut/` next to `data/`, starts Design Space and the page copies the path. Checked by hand
+  in Design Space 10.3 on 2026-12-08: sizes exact at 72 units per inch, three layers, every layer named after
+  the file (it ignores `<title>` and `id`). Tests must patch `_start_design_space` (`no_design_space`).
+
 - `engine.py`: cut-out (rembg), cleanup, outline, lettering as outlines (fontTools), SVG/PNG, print pages.
   Bump `engine.REV` when `outline()` changes its result: outlines are cached in each photo's `outline.json`.
 - `model3d.py`: STL files (Shapely), in millimetres. Every solid must stay closed: the tests count open edges.

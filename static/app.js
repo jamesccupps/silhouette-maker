@@ -7,8 +7,8 @@ const tint = document.createElement("canvas"), tctx = tint.getContext("2d");
 const prefs = Object.assign({
   height: 2.25, grid: false, mat: "11.5x11.5",
   quality: "best", askQuality: true, // the cut-out method; until you choose one, what suits this computer
-  ornShape: "circle", ornD: 3, ornH: 4, ornColor: "#d9b27c", vinylColor: "#111111", // the ornament
-  nameOn: false, line2: "", place: "below", font: "serif", tsize: 0.3, font2: "", tsize2: 0.24, // lettering ("" = same font as the name)
+  ornShape: "circle", ornD: 3, ornH: 4, holeD: 0.125, holeEdge: 0.125, ornColor: "#d9b27c", vinylColor: "#111111", // the ornament
+  nameOn: false, caps: false, line2: "", place: "below", font: "serif", tsize: 0.3, font2: "", tsize2: 0.3, // lettering ("" = same font as the name)
   border: "none", space: 0, // what the files have behind the silhouette
   baseMm: 3, raiseMm: 1, thickMm: 2, holeMm: 4, hang: "auto", // 3D printing, in millimetres
   updates: true, // ask GitHub for the newest version number when the app starts (the switch is in Help)
@@ -16,6 +16,10 @@ const prefs = Object.assign({
 if (prefs.text === "name" || prefs.text === "both") prefs.nameOn = true; // from the version before
 delete prefs.text;
 if (prefs.border === "circle") prefs.border = "ornament";
+if (!prefs.sameSize) { // once: the second line used to start smaller than the name; an untouched 0.24 becomes the name's size
+  if (prefs.tsize2 === 0.24) prefs.tsize2 = prefs.tsize;
+  prefs.sameSize = true;
+}
 let fonts = []; // lettering choices this computer has
 let items = [], cur = null, photo = null, outlinePath = null;
 let view = { s: 1, x: 0, y: 0 }, tool = "add", mode = "overlay";
@@ -327,8 +331,11 @@ function fillOptions() { // the choices that apply to every child
   const round = prefs.ornShape === "circle";
   $("ornShape").value = prefs.ornShape; $("ornD").value = prefs.ornD; $("ornH").value = prefs.ornH;
   $("ornHWrap").hidden = !["oval", "rect"].includes(prefs.ornShape);
+  $("holeD").value = prefs.holeD; $("holeEdge").value = prefs.holeEdge;
+  $("holeRow").hidden = ["heart", "star"].includes(prefs.ornShape); // no hole is drawn on those
+  $("holeEdge").disabled = !(+prefs.holeD > 0);
   $("ornColor").value = prefs.ornColor; $("vinylColor").value = prefs.vinylColor;
-  $("nameOn").checked = prefs.nameOn; $("place").value = round ? prefs.place : "below"; $("place").disabled = !round;
+  $("nameOn").checked = prefs.nameOn; $("caps").checked = prefs.caps; $("place").value = round ? prefs.place : "below"; $("place").disabled = !round;
   $("font").value = prefs.font; $("tsize").value = prefs.tsize;
   $("font2").value = prefs.font2; $("tsize2").value = prefs.tsize2;
   if (document.activeElement !== $("line2")) $("line2").value = prefs.line2;
@@ -462,9 +469,11 @@ $("shapeReset").onclick = () => { // the Shape section only: the painted shape s
 };
 bind("detail", "input", (t) => { cur.settings.detail_mm = +t.value; labels(); pushSettings(); });
 function exportQuery() { // what goes around and under the silhouette, for every file and the preview
-  const q = new URLSearchParams({ border: prefs.border, space: prefs.space, shape: prefs.ornShape, orn: prefs.ornD, orn_h: prefs.ornH });
+  const q = new URLSearchParams({ border: prefs.border, space: prefs.space, shape: prefs.ornShape, orn: prefs.ornD, orn_h: prefs.ornH,
+    hole: prefs.holeD, hole_edge: prefs.holeEdge });
   if (fonts.length) {
     if (prefs.nameOn) q.set("name_on", "1");
+    if (prefs.caps) q.set("caps", "1");
     if (prefs.line2.trim()) q.set("line2", prefs.line2);
     q.set("place", prefs.ornShape === "circle" ? prefs.place : "below");
     q.set("font", prefs.font); q.set("tsize", prefs.tsize);
@@ -480,9 +489,13 @@ const num = (t, lo, hi, d) => Math.min(hi, Math.max(lo, +t.value || d));
 option("ornShape", "change", (t) => { prefs.ornShape = t.value; });
 option("ornD", "change", (t) => { prefs.ornD = num(t, 0.5, 24, 3); });
 option("ornH", "change", (t) => { prefs.ornH = num(t, 0.5, 24, 4); });
+const num0 = (t, hi, d) => (t.value.trim() === "" || !isFinite(+t.value) ? d : Math.min(hi, Math.max(0, +t.value))); // 0 is a real answer here
+option("holeD", "change", (t) => { prefs.holeD = num0(t, 3, 0.125); });
+option("holeEdge", "change", (t) => { prefs.holeEdge = num0(t, 6, 0.125); });
 option("ornColor", "input", (t) => { prefs.ornColor = t.value; });
 option("vinylColor", "input", (t) => { prefs.vinylColor = t.value; });
 option("nameOn", "change", (t) => { prefs.nameOn = t.checked; });
+option("caps", "change", (t) => { prefs.caps = t.checked; });
 option("line2", "input", (t) => { prefs.line2 = t.value; });
 option("place", "change", (t) => { prefs.place = t.value; });
 option("font", "change", (t) => { prefs.font = t.value; });
@@ -506,6 +519,24 @@ async function download(url) {
   document.body.append(a); a.click(); a.remove();
 }
 $("svgBtn").onclick = () => download(`/api/items/${cur.id}/export.svg?${exportQuery()}`);
+async function toCricut(url) { // the file goes into the "For Cricut" folder, Design Space opens, the file's place is copied
+  flushSettings(); // the file must match what is on screen
+  await queue;
+  busy("Making the file for Cricut…");
+  let r;
+  try { r = await api("POST", url); } catch { busy("The file for Cricut could not be made.", 8000); return; }
+  let copied = false;
+  try { await navigator.clipboard.writeText(r.files[0]); copied = true; } catch {} // the browser may refuse; the folder is named below
+  const many = r.files.length > 1 ? ` There are ${r.files.length} sheets, all in that folder: upload each one.` : "";
+  const paste = copied ? "press Ctrl+V, then Enter" : `choose the file in ${r.folder}`;
+  busy((r.opened ? "Design Space is opening. In it: " : r.installed ? "Open Design Space. In it: " : "Design Space was not found on this computer. In it, once installed: ")
+    + `Upload → Upload Image → Browse, ${paste}.` + many, 30000);
+}
+$("cricutBtn").onclick = () => toCricut(`/api/cricut?id=${cur.id}&${exportQuery()}`);
+$("gCricut").onclick = () => {
+  const [w, h] = prefs.mat.split("x");
+  toCricut(`/api/cricut${idsQuery()}&what=sheet&w=${w}&h=${h}&${exportQuery()}`);
+};
 $("pngBtn").onclick = () => download(`/api/items/${cur.id}/export.png?${exportQuery()}`);
 $("printBtn").onclick = async () => {
   const it = cur;

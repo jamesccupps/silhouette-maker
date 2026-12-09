@@ -169,7 +169,7 @@ Hold the mouse over any button or setting for a short explanation, and use
 4. Set the **Silhouette height** and the ornament, tick **Finished**. **Same for
    everyone** gives every child the same silhouette height, so the ornaments
    match; photos added later get it too.
-5. **Download SVG for Cricut**. From the gallery, **Download all SVGs** gives a
+5. **Send to Cricut** (see below), or **Download SVG**. From the gallery, **Download all SVGs** gives a
    zip and **Sheet of all** packs the children onto sheets for the mat chosen
    beside it: 12 × 12, 12 × 24, Joy 4.5 × 12, or a letter page. Design Space
    may shrink a file taller than 11.5 in, so check the size after uploading a
@@ -182,9 +182,17 @@ the colour of your vinyl. The picture there is drawn by the same code that
 writes the files, so it shows exactly what you will get, and it says so when the
 silhouette is too big for the ornament.
 
+If the ornament has a hole for the ribbon, type how wide it is under **Hanging
+hole** and how far it is from the top under **Hole from the edge** (measure from
+the ornament's edge to the nearest edge of the hole). The hole is drawn at its
+true size and the silhouette moves down just enough to stay clear of it. Type 0
+for an ornament without a hole.
+
 Under **Lettering**, tick **Put the name on it** and, if you like, type a
-**Second line** (the year, a class name). The name and the second line each have
-their own font and size, and every font installed on the computer is offered,
+**Second line** (the year, a class name). The second line starts at the name's
+size; each has its own font and size. **ALL CAPITALS** with a bold font gives
+thicker, simpler letters that are easier to weed and transfer. Each line has
+its own font and size, and every font installed on the computer is offered,
 with a few that cut well suggested at the top; install a new font in Windows,
 restart the app, and it is in the list. The letters can sit straight under the
 silhouette or, on a round ornament, curve along the bottom edge. A long name
@@ -254,10 +262,23 @@ nozzle will not print, so use a bold font or bigger letters.
 
 ### In Cricut Design Space
 
-**Upload → the SVG → add to canvas.** The file is written in the units Design
-Space assumes, so it should arrive at the size shown in the app. Check the
-first one; if it is off, type the width into the **W** box with the lock on.
-On a sheet, each shape carries the child's name in the layers panel.
+**Send to Cricut** saves the cut file in the app's `For Cricut` folder, opens
+Design Space and copies where the file is. In Design Space: **Upload → Upload
+Image → Browse**, press **Ctrl+V**, then **Enter**, and add it to the canvas.
+From the gallery, **Send sheet to Cricut** does the same with everyone packed
+onto sheets.
+
+Cricut lets no other program send a cut to the machine, so those few clicks in
+Design Space cannot be skipped.
+
+The file is written in the units Design Space assumes. Checked with Design
+Space 10.3 and an Explore 3 (December 2026): a 3 in ornament arrived as 3 × 3 in,
+a 12 × 12 in page as 12 × 12, and a pen drawing of it measured 3 in on paper.
+The ornament, the silhouette and the lettering arrive as three layers. Design
+Space names every layer after the file, so on a sheet the layers do not say
+who is who; the lettering does.
+
+An upload sends the picture, lettered name included, to your Cricut account.
 
 ### Photo tips
 

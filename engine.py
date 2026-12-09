@@ -413,6 +413,7 @@ def _xml(text: str) -> str:
 BORDER_FILL = "#d9b27c"
 TEXT_FILL = "#3a3a3a"
 TEXT_GAP = 0.12  # inches between the shape and the first line of text
+HOLE_GAP = 0.08  # inches kept clear between the ornament's hanging hole and the shape
 
 # ---- lettering -------------------------------------------------------------
 # Design Space ignores <text> in an uploaded SVG, so names are written as
@@ -697,6 +698,44 @@ def ornament_svg(shape: str, w: float, h: float, cx: float, cy: float, u: float,
     return f'<polygon points="{pts}" {attrs}/>'
 
 
+def _ellipse_d(cx: float, cy: float, rx: float, ry: float) -> str:
+    """An ellipse as four curves (plain path commands, which every cutter program reads)."""
+    k = 0.5522847498
+    return (f"M{cx - rx:.2f} {cy:.2f}"
+            f"C{cx - rx:.2f} {cy - k * ry:.2f} {cx - k * rx:.2f} {cy - ry:.2f} {cx:.2f} {cy - ry:.2f}"
+            f"C{cx + k * rx:.2f} {cy - ry:.2f} {cx + rx:.2f} {cy - k * ry:.2f} {cx + rx:.2f} {cy:.2f}"
+            f"C{cx + rx:.2f} {cy + k * ry:.2f} {cx + k * rx:.2f} {cy + ry:.2f} {cx:.2f} {cy + ry:.2f}"
+            f"C{cx - k * rx:.2f} {cy + ry:.2f} {cx - rx:.2f} {cy + k * ry:.2f} {cx - rx:.2f} {cy:.2f}Z")
+
+
+def hole_at(o: dict):
+    """The hanging hole of the ornament in o: (its centre's distance below the
+    ornament's middle, its radius), in inches; None when there is none. It sits
+    on the centre line, `hole_edge` down from the top edge. Hearts and stars
+    have no top edge on the centre line worth hanging from, so none there."""
+    d = float(o.get("hole") or 0)
+    if d <= 0 or o["shape"] in ("heart", "star"):
+        return None
+    _, oh = orn_size(o)
+    return -oh / 2 + max(0.0, float(o.get("hole_edge") or 0)) + d / 2, d / 2
+
+
+def ornament_with_hole(o: dict, cx: float, cy: float, u: float, attrs: str) -> str:
+    """The ornament as one SVG element with its hanging hole cut out of it
+    (one layer in a cutter program, and a pen draws both lines)."""
+    ow, oh = orn_size(o)
+    hole = hole_at(o)
+    if not hole:
+        return ornament_svg(o["shape"], ow, oh, cx, cy, u, attrs)
+    if o["shape"] in ("circle", "oval"):
+        d = _ellipse_d(cx * u, cy * u, ow / 2 * u, oh / 2 * u)
+    else:
+        pts = ornament_points(o["shape"], ow, oh)
+        d = "M" + "L".join(f"{(cx + x) * u:.2f} {(cy + y) * u:.2f}" for x, y in pts) + "Z"
+    hy, hr = hole
+    return f'<path fill-rule="evenodd" d="{d}{_ellipse_d(cx * u, (cy + hy) * u, hr * u, hr * u)}" {attrs}/>'
+
+
 @lru_cache(maxsize=64)
 def _poly(shape: str, w: float, h: float) -> np.ndarray:
     return ornament_points(shape, w, h, 240).astype(np.float32)
@@ -737,15 +776,20 @@ def _opts(opts) -> dict:
     name_on, line2: letter the child's name and/or a second line
     place: below (straight, under the shape) | arc (curved along the bottom of a circle)
     font, tsize: the name's font (see fonts()) and letter size in inches
-    font2, tsize2: the same for the second line (by default the name's font, a little smaller)
+    font2, tsize2: the same for the second line (by default the name's font and size)
         Sizes are what you ask for; lettering shrinks when it would not fit.
+    caps: letter everything in capitals (thicker, simpler letters: easier to weed and transfer)
+    hole, hole_edge: the ornament's hanging hole: how wide it is (0 = none) and how far
+        its edge is from the ornament's top edge, in inches (see hole_at). The shape
+        moves down just enough to stay clear of it.
     """
     o = {"border": "none", "space": 0.0, "shape": "circle", "orn": 3.0, "orn_h": 0.0,
+         "hole": 0.0, "hole_edge": 0.125, "caps": False,
          "name_on": False, "line2": "", "place": "below", "font": "serif", "tsize": 0.3,
          "font2": None, "tsize2": None, **(opts or {})}
     o["font"] = resolve_font(o["font"])
     o["font2"] = resolve_font(o["font2"]) if o["font2"] else o["font"]
-    o["tsize2"] = float(o["tsize2"]) if o["tsize2"] else float(o["tsize"]) * 0.8
+    o["tsize2"] = float(o["tsize2"]) if o["tsize2"] else float(o["tsize"])
     if o["border"] == "circle":  # the name older links use
         o["border"] = "ornament"
     if o["shape"] not in ORNAMENTS:
@@ -759,13 +803,18 @@ def orn_size(o: dict) -> tuple[float, float]:
     return w, h
 
 
-def _shape_points(result: dict, settings: dict) -> np.ndarray:
-    """Points along the cut line, in inches from the shape's top-left corner."""
+def _shape_points(result: dict, settings: dict, dense: int = 0) -> np.ndarray:
+    """Points along the cut line, in inches from the shape's top-left corner.
+    dense: this many points along every stretch between two of them."""
     s = {**DEFAULT_SETTINGS, **settings}
     x0, y0, x1, y1 = result["bbox"]
     k = float(s["height_in"]) / (y1 - y0)
-    pts = np.vstack([np.vstack([loop[0]] + [seg[2] for seg in loop[1:]]) for loop in result["loops"]])
-    xs = (x1 - pts[:, 0]) if s["flip"] else (pts[:, 0] - x0)
+    loops = [np.vstack([loop[0]] + [seg[2] for seg in loop[1:]]) for loop in result["loops"]]
+    if dense:  # a long straight run (a flat neckline) has a point only at each end: fill it in
+        t = (np.arange(dense) / dense)[None, :, None]
+        loops = [(a[:, None, :] + (np.roll(a, -1, axis=0) - a)[:, None, :] * t).reshape(-1, 2) for a in loops]
+    pts = np.vstack(loops)
+    xs =(x1 - pts[:, 0]) if s["flip"] else (pts[:, 0] - x0)
     return np.column_stack([xs * k, (pts[:, 1] - y0) * k])
 
 
@@ -778,6 +827,9 @@ def _wanted_lines(name: str, o: dict) -> list[list]:
         out.append([" ".join(name.split()), float(o["tsize"]), o["font"]])
     if str(o["line2"]).strip():
         out.append([" ".join(str(o["line2"]).split()), float(o["tsize2"]), o["font2"]])
+    if o.get("caps"):
+        for line in out:
+            line[0] = line[0].upper()
     return out
 
 
@@ -807,11 +859,21 @@ def _layout(result: dict, settings: dict, opts, name: str, framed: bool = False)
     use_arc = bool(lines) and o["place"] == "arc" and o["shape"] == "circle"
     framed = framed or o["border"] == "ornament" or use_arc
     texts, arc, lift = [], None, 0.0  # everything below is relative to the ornament's centre first
+    pts = _shape_points(result, settings, dense=8)
+    hole = hole_at(o) if framed else None
+
+    def below_hole(top: float) -> float:
+        """top, moved down as far as the shape needs to pass under the hanging hole."""
+        if not hole:
+            return top
+        hy, hr = hole
+        near = pts[np.abs(pts[:, 0] - sw / 2) <= hr + HOLE_GAP]  # the part of the outline under the hole
+        return max(top, hy + hr + HOLE_GAP - float(near[:, 1].min())) if len(near) else top
 
     if use_arc:
         first_font = lines[0][2]
-        dot = " \u00b7 " if _font(first_font).getBestCmap().get(0xB7) else " - "
-        segs = [[t + (dot if i < len(lines) - 1 else ""), f, size] for i, (t, size, f) in enumerate(lines)]
+        gap = "  "  # between the name and the second line: a wide space, no dot (James, 2026-12-08)
+        segs = [[t + (gap if i < len(lines) - 1 else ""), f, size] for i, (t, size, f) in enumerate(lines)]
         for _ in range(4):  # the radius depends on the sizes, so settle it
             biggest = max(seg[2] for seg in segs)
             radius = ow / 2 - 0.12 - 0.26 * biggest
@@ -823,12 +885,12 @@ def _layout(result: dict, settings: dict, opts, name: str, framed: bool = False)
                 seg[2] = max(0.06, seg[2] * longest / width)
         arc = {"segments": [tuple(seg) for seg in segs], "radius": radius}
         lift = min(0.45 * biggest + 0.04, max(0.0, (oh - sh) / 2))  # the shape moves up to clear the letters
-        top = -sh / 2 - lift
+        top = min(below_hole(-sh / 2 - lift), max(-sh / 2 - lift, -sh / 2))  # never lower than the middle: the letters are there
     else:
         wrapped = False
         for _ in range(6):  # sizes move the lines, which changes the room each one has
             block = TEXT_GAP + sum(1.2 * size for _, size, _ in lines) if lines else 0.0
-            top = -(sh + block) / 2
+            top = below_hole(-(sh + block) / 2)
             y, placed, again = top + sh + TEXT_GAP, [], False
             for i, (t, size, f) in enumerate(lines):
                 # the narrower of the room at the top and at the bottom of the letters
@@ -851,13 +913,21 @@ def _layout(result: dict, settings: dict, opts, name: str, framed: bool = False)
         texts = placed
 
     corners = [(-sw / 2, top), (sw / 2, top), (-sw / 2, top + sh), (sw / 2, top + sh)]
-    inked = [(x - sw / 2, y + top) for x, y in _shape_points(result, settings)]  # the outline itself, not its box
+    inked = [(x - sw / 2, y + top) for x, y in pts]  # the outline itself, not its box
     for t, size, _, base, f in texts:
         half = text_width_em(t, f) * size / 2
         box = [(-half, base - 0.7 * size), (half, base - 0.7 * size), (-half, base + 0.2 * size), (half, base + 0.2 * size)]
         corners += box
         inked += box
     fits = all(_inside(o["shape"], ow, oh, x, y) for x, y in inked)
+    if arc:  # the shape may not reach down into the curved letters
+        size = max(s for _, _, s in arc["segments"])
+        r_in = arc["radius"] - 0.8 * size - 0.03  # the letters' tops, toward the middle
+        half = sum(text_width_em(t, f) * s for t, f, s in arc["segments"]) / (2 * arc["radius"]) + 0.06
+        fits = fits and not any(y > 0 and x * x + y * y > r_in * r_in and abs(np.arctan2(x, y)) <= half
+                                for x, y in inked)
+    if hole:  # and nothing may sit on the hanging hole
+        fits = fits and all(x * x + (y - hole[0]) ** 2 >= (0.98 * hole[1]) ** 2 for x, y in inked)
     left = min(x for x, _ in corners)
     right = max(x for x, _ in corners)
     bottom = max(y for _, y in corners)
@@ -887,7 +957,7 @@ def _piece(name: str, result: dict, settings: dict, lay: dict, x: float, y: floa
     o, u = lay["o"], UNITS_PER_INCH
     out = ""
     if border and o["border"] == "ornament":
-        out = ornament_svg(o["shape"], *orn_size(o), x + lay["cx"], y + lay["cy"], u, f'fill="{BORDER_FILL}"')
+        out = ornament_with_hole(o, x + lay["cx"], y + lay["cy"], u, f'fill="{BORDER_FILL}"')
         out = out[:-2] + f"><title>{_xml(name)} ornament</title></{out[1:out.index(' ')]}>\n"
     elif border and o["border"] == "rect":
         out = (f'<rect x="{x * u:.2f}" y="{y * u:.2f}" width="{lay["w"] * u:.2f}" height="{lay["h"] * u:.2f}" '
@@ -916,9 +986,9 @@ def on_ornament(name: str, result, settings: dict, opts, fill: str = "#000000",
     ow, oh = orn_size(o)
     if not result or not result.get("loops"):
         return {"w": ow, "h": oh, "fits": True,
-                "body": ornament_svg(o["shape"], ow, oh, ow / 2, oh / 2, u, orn_attrs) + "\n"}
+                "body": ornament_with_hole(o, ow / 2, oh / 2, u, orn_attrs) + "\n"}
     lay = _layout(result, settings, o, name, framed=True)
-    body = ornament_svg(o["shape"], ow, oh, lay["cx"], lay["cy"], u, orn_attrs) + "\n"
+    body = ornament_with_hole(o, lay["cx"], lay["cy"], u, orn_attrs) + "\n"
     return {"w": lay["w"], "h": lay["h"], "fits": lay["fits"],
             "body": body + _piece(name, result, settings, lay, 0.0, 0.0, border=False, fill=fill, text_fill=fill)}
 
