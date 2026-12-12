@@ -29,7 +29,7 @@ from PIL import Image
 import engine
 import model3d
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -602,26 +602,88 @@ def _design_space():
     return None
 
 
-def _start_design_space() -> bool:
-    """Open Design Space (or bring it forward when it is already open). Nothing is
-    sent to it: Cricut gives other programs no way in, so the upload is still a
-    few clicks there."""
+CANVAS_LINK = "cricut://design.cricut.com/design/new"  # Design Space's own link for a new blank canvas
+
+
+def _design_space_window(exe) -> int:
+    """The window of a Design Space that is already open (Windows), or 0."""
+    import ctypes
+    from ctypes import wintypes
+    user, kernel = ctypes.windll.user32, ctypes.windll.kernel32
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                  ctypes.POINTER(wintypes.DWORD)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    want, found = str(exe).lower(), []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _):
+        if not user.IsWindowVisible(hwnd) or not user.GetWindowTextLengthW(hwnd):
+            return True
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        proc = kernel.OpenProcess(0x1000, False, pid.value)  # may only ask which program it is
+        if proc:
+            buf, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+            if kernel.QueryFullProcessImageNameW(proc, 0, buf, ctypes.byref(size)) and buf.value.lower() == want:
+                found.append(hwnd)
+            kernel.CloseHandle(proc)
+        return not found
+
+    user.EnumWindows(each, 0)
+    return found[0] if found else 0
+
+
+def _bring_forward(hwnd) -> None:
+    """Show a window that is already open, without telling its program anything."""
+    import ctypes
+    user = ctypes.windll.user32
+    if user.IsIconic(hwnd):
+        user.ShowWindow(hwnd, 9)  # back from the taskbar
+    user.keybd_event(0x12, 0, 0, 0)  # a tap of Alt: Windows then lets a background program change the front window
+    user.keybd_event(0x12, 0, 2, 0)
+    if not user.SetForegroundWindow(hwnd):
+        user.FlashWindow(hwnd, True)
+
+
+def _start_design_space() -> str:
+    """Get Design Space on screen. -> "canvas" (started on a new blank canvas),
+    "front" (it was open already and was only brought forward) or "" (not done).
+
+    An open Design Space is never started again and never sent the link: in 10.15
+    either one throws away the project on its canvas without asking (seen
+    2026-12-12). Nothing else is sent to it: Cricut gives other programs no way
+    to hand it a file, so the upload is still a few clicks there."""
     exe = _design_space()
     if not exe:
-        return False
+        return ""
     try:
-        subprocess.Popen(["open", str(exe)] if sys.platform == "darwin" else [str(exe)],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
+        if sys.platform == "win32":
+            hwnd = _design_space_window(exe)
+            if hwnd:
+                _bring_forward(hwnd)
+                return "front"
+            try:
+                os.startfile(CANVAS_LINK)
+                return "canvas"
+            except OSError:  # the link type is not set up: start the program itself
+                subprocess.Popen([str(exe)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+                return "front"
+        subprocess.Popen(["open", str(exe)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+        return "front"
     except OSError:
-        return False
+        return ""
 
 
 @app.post("/api/cricut")
 def send_to_cricut():
     """Write the cut file where Design Space can pick it up, and open Design Space.
     ?id=<photo> for one person, or ?what=sheet&ids=...&w=&h= for the chosen
-    people packed onto sheets. -> {"files", "folder", "opened", "installed"}"""
+    people packed onto sheets. -> {"files", "folder", "installed", "opened", "canvas"};
+    "canvas" says Design Space was started on a new blank canvas."""
     opts, out = _export_opts(), _cricut_dir()
     made = []
     if request.args.get("what") == "sheet":
@@ -642,8 +704,9 @@ def send_to_cricut():
     out.mkdir(parents=True, exist_ok=True)
     for filename, text in made:
         (out / filename).write_text(text, encoding="utf-8", newline="\n")
+    how = _start_design_space()
     return jsonify({"files": [str(out / filename) for filename, _ in made], "folder": str(out),
-                    "installed": _design_space() is not None, "opened": _start_design_space()})
+                    "installed": _design_space() is not None, "opened": bool(how), "canvas": how == "canvas"})
 
 
 @app.get("/api/svgs.zip")

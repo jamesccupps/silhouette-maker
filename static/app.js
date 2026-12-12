@@ -565,8 +565,10 @@ async function toCricut(url) { // the file goes into the "For Cricut" folder, De
   try { await navigator.clipboard.writeText(r.files[0]); copied = true; } catch {} // the browser may refuse; the folder is named below
   const many = r.files.length > 1 ? ` There are ${r.files.length} sheets, all in that folder: upload each one.` : "";
   const paste = copied ? "press Ctrl+V, then Enter" : `choose the file in ${r.folder}`;
-  busy((r.opened ? "Design Space is opening. In it: " : r.installed ? "Open Design Space. In it: " : "Design Space was not found on this computer. In it, once installed: ")
-    + `Upload → Upload Image → Browse, ${paste}.` + many, 30000);
+  const where = r.canvas ? "Design Space is opening on a new canvas. In it: "
+    : r.opened ? "Design Space is open and your project there was left as it is. In it: "
+    : r.installed ? "Open Design Space. In it: " : "Design Space was not found on this computer. In it, once installed: ";
+  busy(where + `Upload → Upload Image → Browse, ${paste}.` + many, 30000);
 }
 $("cricutBtn").onclick = () => toCricut(`/api/cricut?id=${cur.id}&${exportQuery()}`);
 $("gCricut").onclick = () => {

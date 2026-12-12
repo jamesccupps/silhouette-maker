@@ -1,5 +1,6 @@
 """The local server, with the cut-out model replaced by a drawn mask."""
 import io
+import sys
 import zipfile
 
 import numpy as np
@@ -594,7 +595,7 @@ def test_versions_compare_by_number_not_by_letters():
 def no_design_space(monkeypatch):
     """Send to Cricut must never start the real Design Space from a test."""
     started = []
-    monkeypatch.setattr(server, "_start_design_space", lambda: started.append(1) or True)
+    monkeypatch.setattr(server, "_start_design_space", lambda: started.append(1) or "canvas")
     monkeypatch.setattr(server, "_design_space", lambda: "there")
     return started
 
@@ -604,12 +605,29 @@ def test_send_to_cricut_writes_the_file_and_opens_design_space(client, no_design
     r = client.post(f"/api/cricut?id={it['id']}&border=ornament&orn=3.5&hole=0.125&name_on=1&line2=2026",
                     base_url=BASE).get_json()
     f = server._cricut_dir() / "Ava Lee.svg"
-    assert r == {"files": [str(f)], "folder": str(server._cricut_dir()), "installed": True, "opened": True}
+    assert r == {"files": [str(f)], "folder": str(server._cricut_dir()), "installed": True, "opened": True,
+                 "canvas": True}
     assert no_design_space == [1]
     same = client.get(f"/api/items/{it['id']}/export.svg?border=ornament&orn=3.5&hole=0.125&name_on=1&line2=2026",
                       base_url=BASE).data
     assert f.read_bytes() == same and b'width="3.5000in"' in same      # exactly the download, at the size shown
     assert server._cricut_dir().parent == server.DATA.parent and f.parent != server.DATA  # never inside data
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the open-window check is for Windows")
+def test_an_open_design_space_is_only_brought_forward(monkeypatch, tmp_path):
+    """Starting it again, or sending it the new-canvas link, throws away the project on its canvas."""
+    did = []
+    monkeypatch.setattr(server, "_design_space", lambda: tmp_path / "ds.exe")
+    monkeypatch.setattr(server, "_bring_forward", lambda hwnd: did.append(("front", hwnd)))
+    monkeypatch.setattr(server.os, "startfile", lambda link: did.append(("link", link)), raising=False)
+    monkeypatch.setattr(server.subprocess, "Popen", lambda *a, **k: did.append(("run", a)))
+    monkeypatch.setattr(server, "_design_space_window", lambda exe: 77)
+    assert server._start_design_space() == "front" and did == [("front", 77)]
+    del did[:]
+    monkeypatch.setattr(server, "_design_space_window", lambda exe: 0)
+    assert server._start_design_space() == "canvas" and did == [("link", server.CANVAS_LINK)]
+    assert server._design_space_window(tmp_path / "no such program.exe") == 0  # the real look finds nothing
 
 
 def test_send_to_cricut_takes_a_sheet_of_the_chosen_people(client, no_design_space):

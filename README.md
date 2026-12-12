@@ -274,8 +274,11 @@ Image → Browse**, press **Ctrl+V**, then **Enter**, and add it to the canvas.
 From the gallery, **Send sheet to Cricut** does the same with everyone packed
 onto sheets.
 
-Cricut lets no other program send a cut to the machine, so those few clicks in
-Design Space cannot be skipped.
+When Design Space is closed, it opens on a new blank canvas. When it is already
+open, it is only brought to the front and the project in it is left as it is.
+
+Cricut lets no other program send a cut to the machine or hand Design Space a
+file, so those few clicks in Design Space cannot be skipped.
 
 The file is written in the units Design Space assumes. Checked with Design
 Space 10.3 and an Explore 3 (December 2026): a 3 in ornament arrived as 3 × 3 in,

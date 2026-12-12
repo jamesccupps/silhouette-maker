@@ -34,6 +34,10 @@ never real photos.
   the SVG into `For Cricut/` next to `data/`, starts Design Space and the page copies the path. Checked by hand
   in Design Space 10.3 on 2026-12-08: sizes exact at 72 units per inch, three layers, every layer named after
   the file (it ignores `<title>` and `id`). Tests must patch `_start_design_space` (`no_design_space`).
+  Design Space takes no file from outside: its `cricut://` links open only a new canvas, a saved project or a
+  search. Seen in 10.15 on 2026-12-12: starting the program again while it is open, or sending it the
+  new-canvas link, throws away the unsaved project on its canvas without asking. So an open Design Space is
+  only brought forward (`_design_space_window`, `_bring_forward`); the link is used only when it is closed.
 
 - `engine.py`: cut-out (rembg), cleanup, outline, lettering as outlines (fontTools), SVG/PNG, print pages.
   Bump `engine.REV` when `outline()` changes its result: outlines are cached in each photo's `outline.json`.
