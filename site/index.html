@@ -91,7 +91,7 @@ footer { color: var(--dim); font-size: 14px; padding: 48px 0 40px; text-align: c
     <a class="btn" id="primary" href="https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip">Download for Windows <small id="ver"></small></a>
     <a class="btn ghost" href="https://github.com/jamesccupps/silhouette-maker">Source on GitHub</a>
   </div>
-  <p class="meta">Free and open source (MIT) · Windows 10 or 11 with Python 3.10 to 3.13 · runs locally, photos never leave your PC</p>
+  <p class="meta">Free and open source (MIT) · Windows 10 or 11, nothing else to install · runs locally, photos never leave your PC</p>
 </header>
 
 <main class="wrap">
@@ -134,10 +134,11 @@ footer { color: var(--dim); font-size: 14px; padding: 48px 0 40px; text-align: c
   <section>
     <h2>Install</h2>
     <ol>
-      <li>Install <a href="https://www.python.org/downloads/">Python</a> 3.10 to 3.13 if the PC doesn't have it.</li>
-      <li><a href="https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip">Download Silhouette-Maker.zip</a> and unzip it.</li>
-      <li>Double-click <b>Start Silhouette Maker.bat</b>. The first run sets itself up, then a page opens in your browser.</li>
+      <li><a href="https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip">Download Silhouette-Maker.zip</a>.</li>
+      <li>Right-click it, choose <b>Extract All…</b>, and keep the folder somewhere like Documents.</li>
+      <li>Double-click <b>Start Silhouette Maker.bat</b>. If Windows shows "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. The first run sets itself up in a few minutes, then a page opens in your browser.</li>
     </ol>
+    <p>Nothing else has to be installed. The app runs on Python: setup uses one the PC already has (3.10 to 3.14) or downloads its own copy into the app's folder. To get a newer version later, double-click <b>Update Silhouette Maker.bat</b>; your photos stay. <a href="https://github.com/jamesccupps/silhouette-maker#if-something-goes-wrong">If something goes wrong</a>.</p>
     <p>The <b>Best</b> cut-out uses the graphics card: about 1 second a photo on an NVIDIA RTX 3060 with NVIDIA's own runtime (a one-time download of about 2.2 GB), about 11 seconds on any other DirectX 12 card. <b>Fast</b> runs on any PC in about a second and is rougher around hair. The app looks at your PC and says which suits it.</p>
   </section>
 

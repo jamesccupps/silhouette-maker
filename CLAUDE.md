@@ -22,11 +22,15 @@ never real photos.
 - Run: `Start Silhouette Maker.bat`, or `.venv\Scripts\python.exe app.py` (port 8777, data in `data/`).
 - A test copy next to a running one: `python app.py --no-browser --port 8778 --data .test-data`.
 - Tests: `.venv\Scripts\python.exe -m pytest -q`. They draw their own masks; no cut-out model is downloaded.
-  GitHub runs them on Windows and Linux with Python 3.10 and 3.13: 3.10 is the oldest supported, so no newer
+  GitHub runs them on Windows and Linux with Python 3.10, 3.13 and 3.14: 3.10 is the oldest supported, so no newer
   library behaviour may be assumed (0.5.0 broke restore there: zipfile could not read an upload's stream).
   They also run every Monday (and by hand from Actions), because the packages are not pinned: a failed weekly
   run with no push means a new release of a package broke something; the run's `pip freeze` step lists the versions.
-- Setup: `setup.bat` (picks the graphics runtime), `setup.bat nvidia`, `setup.bat directml`.
+- Setup: `setup.bat` (picks the graphics runtime), `setup.bat nvidia`, `setup.bat directml`. It uses a 64-bit
+  Python 3.10 to 3.14 from the PC, or gets its own 3.13 into `.python/` (`tools/get-python.ps1`: the Python
+  Software Foundation's package from nuget.org, signature checked). 3.15 waits for onnxruntime builds: when they
+  exist, widen `FITS` in setup.bat, add it to the tests workflow, and change the README and the page. Keep paths
+  in the batch files relative: a folder named "Silhouette-Maker (2)" breaks a block that expands a full path.
 
 ## How it is built
 

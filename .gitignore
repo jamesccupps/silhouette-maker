@@ -1,4 +1,5 @@
 .venv/
+.python/
 data/
 .test-data/
 For Cricut/

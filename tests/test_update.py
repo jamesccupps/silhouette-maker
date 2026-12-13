@@ -60,8 +60,10 @@ def test_changed_requirements_are_reported(copy):
 
 
 def test_a_zip_can_never_write_into_data_or_the_libraries(copy):
-    data = release(extra={"Silhouette-Maker/data/abc/photo.jpg": "theirs", "Silhouette-Maker/.venv/lib.txt": "theirs"})
+    data = release(extra={"Silhouette-Maker/data/abc/photo.jpg": "theirs", "Silhouette-Maker/.venv/lib.txt": "theirs",
+                          "Silhouette-Maker/.python/python.exe": "theirs"})
     update.apply(data, copy)
+    assert not (copy / ".python").exists()                       # the app's own Python is never a zip's to write
     assert (copy / "data/abc/photo.jpg").read_text(encoding="utf-8") == "mine"
     assert (copy / ".venv/lib.txt").read_text(encoding="utf-8") == "mine"
 

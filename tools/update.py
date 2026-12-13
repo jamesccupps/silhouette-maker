@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 
 ZIP_URL = "https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip"
 PREFIX = "Silhouette-Maker/"  # the one folder every file in the zip sits in
-KEEP = {"data", ".venv", ".test-data", ".git"}  # yours: never written, whatever a zip holds
+KEEP = {"data", ".venv", ".python", ".test-data", ".git"}  # yours: never written, whatever a zip holds
 BIGGEST = 200 * 1024 * 1024  # the real zip is a few MB; anything near this is not ours
 PORT = 8777
 

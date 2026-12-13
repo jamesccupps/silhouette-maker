@@ -10,7 +10,7 @@ profile, cut the silhouette from black vinyl or paper, put it on a wooden
 ornament.
 
 **[⬇ Download for Windows](https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip)**
-(Windows 10 or 11 with Python 3.10 to 3.13) · [All releases](https://github.com/jamesccupps/silhouette-maker/releases) ·
+(Windows 10 or 11; nothing else to install) · [All releases](https://github.com/jamesccupps/silhouette-maker/releases) ·
 [Website](https://jamesccupps.github.io/silhouette-maker/)
 
 ![The editor: photo, cut line, neckline and ornament preview](docs/editor.png)
@@ -68,17 +68,43 @@ ornament.
 
 ## Install (Windows)
 
-You need Windows 10 or 11 and [Python](https://www.python.org/downloads/) 3.10
-to 3.13.
+You need Windows 10 or 11 and an internet connection for the first run.
+Nothing else has to be installed first.
 
-1. [Download Silhouette-Maker.zip](https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip)
-   and unzip it, or clone this repository.
-2. Double-click **Start Silhouette Maker.bat**. The first run sets itself up
-   (a few minutes), then a page opens in your browser.
-3. To stop the app, close the black window.
+1. [Download Silhouette-Maker.zip](https://github.com/jamesccupps/silhouette-maker/releases/latest/download/Silhouette-Maker.zip).
+2. Right-click the zip, choose **Extract All…**, and put the folder somewhere
+   it can stay, such as Documents. (The app does not run from inside the zip.)
+3. Open the folder and double-click **Start Silhouette Maker.bat**.
+   - Windows may show a blue box, "Windows protected your PC", because the
+     file came from the internet. Click **More info**, then **Run anyway**.
+   - A black window opens and sets the app up. The first time this takes a
+     few minutes (on a PC with an NVIDIA graphics card, longer: see below).
+     Lines of text scroll by while it works.
+   - When it is done, the app's page opens in your browser.
+4. To stop the app, close the black window. To start it again, double-click
+   **Start Silhouette Maker.bat**; from the second time on it starts at once.
 
 Double-click **Add desktop shortcut.bat** once to get a Silhouette Maker icon on
 your Desktop.
+
+### About Python
+
+The app is written in Python, and setup takes care of it:
+
+- If the PC has Python 3.10, 3.11, 3.12, 3.13 or 3.14, setup uses it.
+- If it has none of those, setup downloads Python 3.13 for the app alone
+  (about 15 MB) into a `.python` folder inside the app's folder. Nothing is
+  installed on the PC, no other Python is changed, and deleting the app's
+  folder removes it. It comes from nuget.org, where the Python Software
+  Foundation publishes it, and setup checks the Foundation's signature before
+  using it.
+- Python 3.15, the one python.org offers first today, does not work yet: one
+  part the app uses (onnxruntime) has no build for it. Having 3.15 on the PC
+  is fine; setup just does not use it.
+
+To install Python yourself instead, get
+[Python 3.13](https://www.python.org/downloads/latest/python3.13/) (on that
+page: **Files**, then **Windows installer (64-bit)**).
 
 ### Updating
 
@@ -111,6 +137,32 @@ Setup picks how the graphics card is used:
 To change it later, close the app and run `setup.bat nvidia` or
 `setup.bat directml` in the app's folder.
 
+### If something goes wrong
+
+- **"Windows protected your PC"**: click **More info**, then **Run anyway**.
+  Windows shows this for files downloaded from the internet.
+- **The black window says "Setup did not finish"**: most often the download
+  was interrupted. Double-click **Start Silhouette Maker.bat** again; setup
+  carries on from where it stopped.
+- **Setup seems stuck**: the big downloads take a while on a slow connection
+  (about 400 MB, and 2.2 GB more with an NVIDIA card). As long as lines keep
+  appearing now and then, it is working.
+- **"Setup could not get Python by itself"**: the PC could not reach nuget.org
+  (a work or school network may block it). Install
+  [Python 3.13](https://www.python.org/downloads/latest/python3.13/) yourself,
+  then start the app again.
+- **The app worked, and now the black window closes at once or says the
+  Python is gone**: the Python it was set up with was removed, or the folder
+  was moved. Start it again; setup rebuilds itself (your photos in `data` are
+  not touched).
+- **The page does not open**: with the black window open, go to
+  <http://127.0.0.1:8777> in your browser.
+- **To start over**: close the app and delete the `.venv` folder (and
+  `.python`, if there is one) inside the app's folder, then start the app.
+  Never delete `data`: that is your photos and silhouettes.
+- **Something else**: [open an issue](https://github.com/jamesccupps/silhouette-maker/issues)
+  and paste what the black window says. Do not attach real photos.
+
 The app looks at the computer when it starts (graphics card, its memory, the
 PC's memory) and says under **Add photos…** which method suits it. When you add
 photos it asks **Best or Fast** before any work starts, showing its
@@ -124,7 +176,7 @@ the time; the next photo after a pause takes a few seconds longer.
 
 ### Linux and macOS
 
-Not tested. It should run with:
+Not tested. With Python 3.10 to 3.14, it should run with:
 
 ```bash
 python3 -m venv .venv
